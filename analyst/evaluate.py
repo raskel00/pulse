@@ -65,6 +65,7 @@ def main() -> None:
         for item in items:
             expected = con.execute(item["sql"]).df()
             llm = (lambda prompt, sql=item["sql"]: {"sql": sql, "explanation": "", "chart": {}}) if args.oracle else None
+            started = time.monotonic()
             try:
                 answer = ask(con, item["question"], industry, **({"llm": llm} if llm else {}))
             except LLMError as error:
@@ -73,7 +74,8 @@ def main() -> None:
             passed += ok
             details.append({"industry": industry, "question": item["question"], "correct": ok,
                             "sql": answer.sql, "error": answer.error})
-            print(("OK  " if ok else "FAUX") + f" [{industry}] {item['question']}" + (f" -> {answer.error}" if answer.error else ""))
+            print(("OK  " if ok else "FAUX") + f" [{industry}] ({time.monotonic() - started:.0f} s) {item['question']}"
+                  + (f" -> {answer.error}" if answer.error else ""), flush=True)
             if not args.oracle:
                 time.sleep(args.pause)
 

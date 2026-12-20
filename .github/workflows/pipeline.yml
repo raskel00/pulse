@@ -26,7 +26,7 @@ env:
   # Les étapes de l'analyste IA ne tournent que si les secrets sont configurés.
   HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
   # Analyste hébergé gratuitement sur Streamlit Community Cloud (déployé depuis analyst/app.py).
-  PULSE_ANALYST_URL: ""
+  PULSE_ANALYST_URL: "https://pulse-analyst.streamlit.app"
 
 jobs:
   build:
@@ -63,6 +63,7 @@ jobs:
       - name: Évaluation de l'analyste IA (30 questions)
         if: env.HAS_GEMINI == 'true' && github.event_name != 'pull_request'
         continue-on-error: true
+        timeout-minutes: 15
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         working-directory: analyst
