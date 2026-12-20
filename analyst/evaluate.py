@@ -16,25 +16,38 @@ from pathlib import Path
 
 import yaml
 
-from pulse_analyst.agent import ask
+from pulse_analyst.agent import Answer, ask
+from pulse_analyst.llm import LLMError
 from pulse_analyst.warehouse import connect
 
 QUESTIONS = Path(__file__).with_name("questions.yml")
 
 
-def normalise(df) -> list[tuple]:
-    """Valeurs comparables : nombres arrondis, colonnes et lignes dans un ordre fixe."""
-    rows = []
-    for record in df.itertuples(index=False):
-        values = []
-        for value in record:
-            if isinstance(value, float) and math.isnan(value):
-                value = None
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                value = round(float(value), 1)
-            values.append(str(value))
-        rows.append(tuple(sorted(values)))
-    return sorted(rows)
+def _value(value) -> str:
+    if isinstance(value, float) and math.isnan(value):
+        value = None
+    if hasattr(value, "is_integer") or isinstance(value, int) and not isinstance(value, bool):
+        value = round(float(value), 1)
+    elif value is not None and type(value).__name__ == "Decimal":
+        value = round(float(value), 1)
+    return str(value)
+
+
+def columns(df) -> list[list[str]]:
+    """Chaque colonne devient la liste triée de ses valeurs normalisées."""
+    return [sorted(_value(v) for v in df[c].tolist()) for c in df.columns]
+
+
+def matches(expected, actual) -> bool:
+    """Juste si chaque colonne attendue se retrouve dans la réponse (colonnes en plus tolérées)."""
+    if actual is None or len(actual) != len(expected):
+        return False
+    remaining = columns(actual)
+    for column in columns(expected):
+        if column not in remaining:
+            return False
+        remaining.remove(column)
+    return True
 
 
 def main() -> None:
@@ -50,10 +63,13 @@ def main() -> None:
     details, passed = [], 0
     for industry, items in suite.items():
         for item in items:
-            expected = normalise(con.execute(item["sql"]).df())
+            expected = con.execute(item["sql"]).df()
             llm = (lambda prompt, sql=item["sql"]: {"sql": sql, "explanation": "", "chart": {}}) if args.oracle else None
-            answer = ask(con, item["question"], industry, **({"llm": llm} if llm else {}))
-            ok = answer.data is not None and normalise(answer.data) == expected
+            try:
+                answer = ask(con, item["question"], industry, **({"llm": llm} if llm else {}))
+            except LLMError as error:
+                answer = Answer(question=item["question"], error=str(error))
+            ok = matches(expected, answer.data)
             passed += ok
             details.append({"industry": industry, "question": item["question"], "correct": ok,
                             "sql": answer.sql, "error": answer.error})

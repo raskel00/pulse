@@ -1,14 +1,3 @@
----
-title: Pulse Analyste IA
-emoji: 📈
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
-short_description: Posez une question, l'IA écrit et vérifie le SQL.
----
-
 # Pulse · Analyste IA
 
 Une question en français ou en anglais devient une requête SQL DuckDB, vérifiée puis exécutée
@@ -19,4 +8,10 @@ sur les tables Gold de [Pulse](https://github.com/raskel00/pulse).
 - **Auto-correction** : si la requête échoue, l'erreur est renvoyée une fois au modèle.
 - **Évaluation** ([`evaluate.py`](evaluate.py)) : 30 questions avec réponse de référence, exactitude publiée sur le tableau de bord.
 
-Modèle : API Gemini (offre gratuite), clé fournie par le secret `GEMINI_API_KEY` du Space.
+Modèle : API Gemini (offre gratuite), clé fournie par le secret `GEMINI_API_KEY`.
+
+## Hébergement gratuit
+
+L'appli est publiée sur [Streamlit Community Cloud](https://share.streamlit.io) depuis ce dépôt :
+fichier principal `analyst/app.py`, secret `GEMINI_API_KEY = "..."` dans les réglages de l'appli.
+Le [`Dockerfile`](Dockerfile) permet aussi de l'héberger ailleurs.

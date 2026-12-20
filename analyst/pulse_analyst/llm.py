@@ -30,7 +30,7 @@ def generate_json(prompt: str, *, model: str | None = None, retries: int = 3) ->
     )
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (URL fixe, https)
+            with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310 (URL fixe, https)
                 payload = json.load(response)
             text = payload["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(text)
@@ -40,6 +40,11 @@ def generate_json(prompt: str, *, model: str | None = None, retries: int = 3) ->
                 time.sleep(2 ** attempt * 5)
                 continue
             raise LLMError(f"Le modèle n'a pas répondu (HTTP {error.code}).") from error
+        except (TimeoutError, urllib.error.URLError) as error:
+            if attempt < retries - 1:
+                time.sleep(5)
+                continue
+            raise LLMError("Le modèle a mis trop de temps à répondre.") from error
         except (KeyError, IndexError, json.JSONDecodeError) as error:
             if attempt < retries - 1:
                 continue
