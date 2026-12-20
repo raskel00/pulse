@@ -24,6 +24,20 @@ from pulse.contracts import Contract, load_contract
 from pulse.profiles import PROFILES
 
 LANDING_DIR = Path(__file__).resolve().parent.parent / "data" / "landing"
+# Vraies étiquettes (thème, sentiment) de chaque avis, comme si un humain les avait annotées.
+# Elles ne font pas partie des exports de l'entreprise : elles servent à mesurer la précision de l'IA.
+LABELS_DIR = Path(__file__).resolve().parent.parent / "data" / "labels"
+
+FILLERS = {
+    "fr": {
+        "before": ["", "", "", "Bonjour, ", "Franchement, ", "Deuxième commande ici. ", "Bon, "],
+        "after": ["", "", "", " Merci.", " Je reviendrai sans doute.", " À voir pour la prochaine fois.", " Voilà."],
+    },
+    "en": {
+        "before": ["", "", "", "Hi, ", "Honestly, ", "Second stay here. ", "Well, "],
+        "after": ["", "", "", " Thanks.", " Would come back.", " We'll see next time.", " That's it."],
+    },
+}
 FAKER_LOCALES = {"fr": "fr_FR", "en": "en_GB"}
 
 
@@ -43,11 +57,14 @@ def _weighted(rng: random.Random, weights: dict[str, float]) -> str:
 
 
 class Generator:
-    def __init__(self, industry: str, landing_dir: Path = LANDING_DIR, chaos: bool = False):
+    def __init__(self, industry: str, landing_dir: Path = LANDING_DIR, chaos: bool = False,
+                 labels_dir: Path | None = None):
         self.contract: Contract = load_contract(industry)
         self.profile = PROFILES[industry]
         self.industry = industry
         self.root = landing_dir / industry
+        self.labels_root = (labels_dir or landing_dir.parent / "labels") / industry
+        self.labels: list[dict] = []
         self.chaos = chaos
         self.state_path = self.root / "_state.json"
         self.state = self._load_state()
@@ -142,6 +159,7 @@ class Generator:
         self._write(out_dir, "offerings", offerings)
         self._write(out_dir, "transactions", transactions)
         self._write(out_dir, "feedback", feedback)
+        self._write_labels(day)
 
         self.state["days"].append(day.isoformat())
         self._save_state()
@@ -152,15 +170,24 @@ class Generator:
         positive = rng.random() < (0.72 if happy_status else 0.15)
         theme = rng.choice(list(self.profile["reviews"]))
         sentence = rng.choice(self.profile["reviews"][theme]["positive" if positive else "negative"])
+        fillers = FILLERS.get(self.contract.language, FILLERS["en"])
+        before, after = rng.choice(fillers["before"]), rng.choice(fillers["after"])
+        if before.endswith(", "):
+            sentence = sentence[0].lower() + sentence[1:]
         rating = rng.choice([4, 5, 5]) if positive else rng.choice([1, 1, 2, 3])
         self.state["feedback_seq"] += 1
+        feedback_id = f"F{self.state['feedback_seq']:08d}"
+        has_comment = rng.random() > 0.08
+        if has_comment:
+            self.labels.append({"feedback_id": feedback_id, "theme": theme,
+                                "sentiment": "positive" if positive else "negative"})
         return {
-            "feedback_id": f"F{self.state['feedback_seq']:08d}",
+            "feedback_id": feedback_id,
             "transaction_id": transaction["transaction_id"],
             "customer_id": transaction["customer_id"],
             "submitted_at": (moment + timedelta(hours=rng.randint(1, 30))).isoformat(sep=" "),
             "rating": rating,
-            "comment": sentence if rng.random() > 0.08 else "",
+            "comment": f"{before}{sentence}{after}" if has_comment else "",
         }
 
     @staticmethod
@@ -172,6 +199,14 @@ class Generator:
         rng.choice(transactions)["customer_id"] = "C999999"  # client inconnu
         if feedback:
             rng.choice(feedback)["rating"] = 7  # note hors échelle
+
+    def _write_labels(self, day: date) -> None:
+        self.labels_root.mkdir(parents=True, exist_ok=True)
+        with (self.labels_root / f"{day.isoformat()}.csv").open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["feedback_id", "theme", "sentiment"])
+            writer.writeheader()
+            writer.writerows(self.labels)
+        self.labels = []
 
     def _write(self, out_dir: Path, entity_name: str, rows: list[dict]) -> None:
         entity = self.contract.entities[entity_name]

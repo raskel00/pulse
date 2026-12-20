@@ -49,3 +49,26 @@ entities:
       submitted_at: date_avis
       rating: note
       comment: commentaire
+
+# Thèmes des avis : quelques phrases décrivent chaque thème.
+# L'IA range chaque avis dans le thème le plus proche par le sens.
+feedback_themes:
+  Livraison:
+    - La livraison était rapide ou en retard
+    - Le livreur et le colis
+    - Délai d'expédition et suivi de commande
+  Qualité produit:
+    - La qualité du produit, conforme ou non à la description
+    - Le produit est cassé, en panne ou défectueux
+    - Le produit fonctionne très bien
+    - L'appareil ne marche plus après quelques jours
+    - Bonne ou mauvaise qualité, je recommande ou non cet article
+  Prix:
+    - Le prix est cher ou bon marché
+    - Rapport qualité-prix, promotion et frais
+    - Les frais sont trop élevés, ça coûte trop
+  Service client:
+    - Le service client et le support
+    - Remboursement, réclamation et réponse aux messages
+    - J'attends toujours mon argent, le vendeur ne répond pas
+    - Mon problème a été résolu par l'équipe

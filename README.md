@@ -15,17 +15,18 @@ Pulse est une plateforme de données de bout en bout : ingestion, entrepôt, mod
 | Modélisation en médaillon | [`transform/models/`](transform/models/) : Silver typé et dédoublonné, Gold en faits et dimensions |
 | Modèles incrémentaux | [`fct_transactions`](transform/models/gold/fct_transactions.sql), [`fct_feedback`](transform/models/gold/fct_feedback.sql) |
 | SCD2 reconstructible | [`macros/scd2.sql`](transform/macros/scd2.sql) : historique rebâti depuis le journal Bronze, donc idempotent même sur un rechargement complet |
-| Qualité des données | 27 tests dbt, une table [`quarantine`](transform/models/silver/quarantine.sql) qui garde chaque ligne rejetée avec sa raison |
+| IA appliquée et évaluée | [`pulse/enrich.py`](pulse/enrich.py) : un modèle multilingue gratuit lit chaque avis (thème, sentiment), sans clé d'API ni envoi de données. [`pulse/evaluate.py`](pulse/evaluate.py) mesure sa précision et bloque le pipeline sous 80 % |
+| Qualité des données | 31 tests dbt, une table [`quarantine`](transform/models/silver/quarantine.sql) qui garde chaque ligne rejetée avec sa raison |
 | Tests et CI/CD | [`tests/`](tests/) et [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) : tout le pipeline tourne à chaque modification et chaque nuit |
 | Restitution | [`dashboard/`](dashboard/) : site statique, publié gratuitement, qui ne s'endort jamais |
 
 ## Architecture
 
 ```
-Exports CSV « natifs »      Contrat YAML          DuckDB (MotherDuck en ligne)                  GitHub Pages
-(générés chaque jour)  ──►  renommage + contrôle ──►  Bronze ──► Silver ──► Gold ──► export JSON ──►  tableau de bord
-                                                  dlt          dbt : typage, dédoublonnage,
-                                                               quarantaine, SCD2, incrémental, tests
+Exports CSV « natifs »      Contrat YAML                  DuckDB                                              GitHub Pages
+(générés chaque jour)  ──►  renommage + contrôle ──►  Bronze ──► Silver ──► IA ──► Gold ──► export JSON ──►  tableau de bord
+                                                  dlt          dbt : typage,   thème et   faits, SCD2,
+                                                               quarantaine     sentiment  incrémental
 Orchestration : GitHub Actions, chaque nuit à 5 h 30 (heure de Lagos)
 ```
 
@@ -43,11 +44,22 @@ transactions:
     amount: total_price
 ```
 
+Le contrat décrit aussi les **thèmes des avis** en quelques phrases (par exemple « Livraison » ou « Staff ») : l'IA range chaque avis dans le thème le plus proche par le sens, quelle que soit la langue.
+
 Ajouter la banque, les télécoms ou la santé revient à écrire un nouveau contrat.
 
 ## Données
 
 Les données sont **100 % synthétiques**, générées par [`pulse/generator.py`](pulse/generator.py) : pas de licence tierce, et un flux réellement quotidien. La génération est déterministe (mêmes dates, mêmes fichiers). Un jour sur sept, des erreurs sont injectées volontairement (doublons, montants négatifs, clients inconnus, notes hors échelle) pour prouver que les contrôles les arrêtent.
+
+## L'IA, et sa précision
+
+| Industrie | Avis évalués | Thème correct | Sentiment correct |
+| --- | --- | --- | --- |
+| E-commerce (français) | 8 198 | 84,5 % | 93,7 % |
+| Hôtellerie (anglais) | 4 331 | 99,8 % | 94,0 % |
+
+Le générateur connaît le vrai thème et le vrai sentiment de chaque avis, comme une annotation humaine. Ces chiffres sont recalculés à chaque passage. Limite honnête : les avis sont synthétiques et les descriptions de thèmes ont été ajustées sur ces mêmes avis, donc de vrais avis demanderaient un jeu d'évaluation séparé.
 
 ## Lancer le projet en local
 
@@ -69,9 +81,10 @@ Le run quotidien complet : `python -m pulse daily`.
 
 - [x] Étape 1 : socle (génération, ingestion, dbt, tests, tableau de bord, CI)
 - [ ] Étape 2 : MotherDuck, orchestration Dagster, alertes en cas d'échec
-- [ ] Étape 3 : IA (sentiment et thèmes des avis, recherche par sens, analyste text-to-SQL évalué)
+- [x] Étape 3a : IA sur les avis (thème, sentiment, précision mesurée)
+- [ ] Étape 3b : analyste qui répond aux questions en français (text-to-SQL évalué)
 - [ ] Étape 4 : import CSV assisté par IA, page d'accueil, vidéo de démo
 
 ## Stack
 
-Python · dlt · DuckDB · dbt-core · GitHub Actions · HTML/SVG statique. Tout est gratuit et open source.
+Python · dlt · DuckDB · dbt-core · fastembed (IA locale) · GitHub Actions · HTML/SVG statique. Tout est gratuit et open source.

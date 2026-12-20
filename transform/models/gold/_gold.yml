@@ -33,3 +33,10 @@ models:
       - unique_combination:
           arguments:
             columns: [industry, day]
+
+  - name: mart_feedback_themes
+    description: Volume et sentiment des avis par thème et par jour.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [industry, day, theme]

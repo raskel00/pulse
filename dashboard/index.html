@@ -113,6 +113,14 @@
   .reviews li { padding: 10px 0; border-bottom: 1px solid var(--grid); }
   .reviews .meta { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
   .stars { letter-spacing: 1px; color: var(--ink); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 1px 8px; border-radius: 999px;
+         background: var(--surface-2); color: var(--ink); margin-left: 6px; white-space: nowrap; }
+  .tag .s { width: 7px; height: 7px; border-radius: 50%; }
+  .ai-badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px;
+              background: var(--series); color: #fff; margin-left: 6px; vertical-align: 2px; }
+  .big-metric { font-size: 28px; font-weight: 650; }
+  .metrics { display: flex; gap: 28px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .metrics .muted { font-size: 13px; }
 
   .status { display: flex; gap: 10px; align-items: center; font-weight: 650; font-size: 17px; }
   .status i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-style: normal; font-size: 14px; }
@@ -195,7 +203,7 @@ const dec = (v, n = 2) => v.toFixed(n).replace(".", ",");
 
 const TABS = [["overview", "Vue d'ensemble"], ["customers", "Clients"], ["reviews", "Avis"], ["quality", "Qualité"], ["how", "Comment ça marche"]];
 const PERIODS = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
-const state = { industry: null, tab: "overview", period: 30, stars: "all" };
+const state = { industry: null, tab: "overview", period: 30, stars: "all", theme: "all" };
 let data;
 const cur = () => data.industries[state.industry];
 
@@ -328,8 +336,12 @@ function insights() {
   const overall = sum(chans, "failed") / Math.max(1, sum(chans, "transactions"));
   if (chans.length > 1) out.push(["!", `Le canal <b>${esc(chans[0].channel)}</b> a le plus d'échecs : ${fmtPct.format(chans[0].rate)}, contre ${fmtPct.format(overall)} en moyenne.`]);
 
+  const th = aggregate(inWindow(d.daily_theme || [], state.period), "theme", ["negative_reviews"]).sort((a, b) => b.negative_reviews - a.negative_reviews);
+  const negTotal = sum(th, "negative_reviews");
+  if (negTotal) out.push(["✎", `D'après l'IA, <b>${esc(th[0].theme)}</b> concentre ${fmtPct.format(th[0].negative_reviews / negTotal)} des avis négatifs.`]);
+
   const r1 = avgRating(now), r0 = avgRating(before);
-  if (before.length) out.push(["✎", `Note moyenne des avis : <b>${dec(r1)} / 5</b>, ${Math.abs(r1 - r0) < 0.005 ? "stable" : (r1 > r0 ? "en hausse" : "en baisse") + " de " + dec(Math.abs(r1 - r0))} par rapport à la période précédente.`]);
+  if (before.length) out.push(["☆", `Note moyenne des avis : <b>${dec(r1)} / 5</b>, ${Math.abs(r1 - r0) < 0.005 ? "stable" : (r1 > r0 ? "en hausse" : "en baisse") + " de " + dec(Math.abs(r1 - r0))} par rapport à la période précédente.`]);
 
   $("insights").innerHTML = out.slice(0, 4).map(([icon, text]) => `<li><span class="dot" aria-hidden="true">${icon}</span><span>${text}</span></li>`).join("");
 }
@@ -423,23 +435,51 @@ function pageReviews() {
       <div class="card"><h3>Note moyenne dans le temps</h3><p class="note">Moyenne glissante sur 7 jours</p><div id="c-roll"></div></div>
       <div class="card"><h3>Répartition des notes</h3><p class="note">${fmtInt.format(totalReviews)} avis sur ${state.period} jours</p><div id="c-dist"></div></div>
     </section>
+    <section class="row r-2-1">
+      <div class="card"><h3>Ce qui fâche les clients <span class="ai-badge">IA</span></h3>
+        <p class="note">Part d'avis négatifs par thème, sur ${state.period} jours. Thème et sentiment sont lus dans le texte de l'avis par l'IA.</p>
+        <div id="c-themes"></div></div>
+      <div class="card" id="ai-eval"></div>
+    </section>
     <section class="card">
-      <h3>Ce que disent les clients</h3><p class="note">Derniers avis reçus. Bientôt classés par sentiment et par thème grâce à l'IA.</p>
-      <div class="chips" id="star-filter"></div>
+      <h3>Ce que disent les clients</h3><p class="note">Derniers avis reçus, classés automatiquement</p>
+      <div class="chips" id="sent-filter"></div>
+      <div class="chips" id="theme-filter"></div>
       <ul class="reviews" id="review-list"></ul>
     </section>`;
   lineChart($("c-roll"), rolling, { value: r => r.rolling, format: v => dec(v, 1), area: false, height: 220, domain: [1, 5],
     tipLabel: r => `Moyenne sur 7 jours : ${dec(r.rolling)} / 5<br>Ce jour-là : ${r.avg_rating ? dec(r.avg_rating) : "–"} (${r.reviews} avis)` });
   barChart($("c-dist"), dist, { label: r => `${r.rating} étoile${r.rating > 1 ? "s" : ""}`, value: r => r.reviews, format: v => fmtPct.format(v / Math.max(1, totalReviews)),
     tip: r => `<b>${r.rating} étoile${r.rating > 1 ? "s" : ""}</b>${fmtInt.format(r.reviews)} avis` });
-  const filters = [["all", "Tous"], ["pos", "Positifs"], ["mid", "Neutres"], ["neg", "Négatifs"]];
-  $("star-filter").innerHTML = filters.map(([k, l]) => `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.stars === k}">${l}</button>`).join("");
-  $("star-filter").onclick = (e) => { if (e.target.dataset.k) { state.stars = e.target.dataset.k; pageReviews(); } };
-  const keep = { all: () => true, pos: r => r.rating >= 4, mid: r => r.rating === 3, neg: r => r.rating <= 2 }[state.stars];
-  const list = d.latest_reviews.filter(keep).slice(0, 30);
+  const themes = aggregate(inWindow(d.daily_theme, state.period), "theme", ["reviews", "positive_reviews", "negative_reviews"])
+    .map(t => ({ ...t, neg: t.negative_reviews / t.reviews })).sort((a, b) => b.neg - a.neg);
+  barChart($("c-themes"), themes, { label: r => r.theme, value: r => r.neg, format: v => fmtPct.format(v),
+    tip: r => `<b>${esc(r.theme)}</b>${fmtInt.format(r.reviews)} avis · ${fmtInt.format(r.negative_reviews)} négatifs · ${fmtInt.format(r.positive_reviews)} positifs` });
+  const ev = d.ai_evaluation;
+  $("ai-eval").innerHTML = ev ? `<h3>Précision de l'IA, mesurée</h3>
+      <p class="note">Comparée aux vraies étiquettes de ${fmtInt.format(ev.reviews)} avis</p>
+      <div class="metrics"><div><div class="big-metric">${fmtPct.format(ev.theme_accuracy)}</div><div class="muted">thème correct</div></div>
+        <div><div class="big-metric">${fmtPct.format(ev.sentiment_accuracy)}</div><div class="muted">sentiment correct</div></div></div>
+      <table><thead><tr><th>Thème</th><th class="num">Bien reconnu</th></tr></thead><tbody>
+        ${ev.per_theme.map(t => `<tr><td>${esc(t.theme)}</td><td class="num">${fmtPct.format(t.recall)}</td></tr>`).join("")}</tbody></table>
+      <p class="note" style="margin-top:10px">Modèle multilingue gratuit, exécuté dans le pipeline : aucun avis n'est envoyé à un service externe. Le pipeline s'arrête si la précision passe sous 80 %.</p>`
+    : `<h3>Précision de l'IA</h3><p class="note">Pas encore mesurée.</p>`;
+
+  const SENT = { positive: ["Positif", "var(--good)"], neutral: ["Neutre", "var(--axis)"], negative: ["Négatif", "var(--critical)"] };
+  const sentFilters = [["all", "Tous"], ["positive", "Positifs"], ["neutral", "Neutres"], ["negative", "Négatifs"]];
+  $("sent-filter").innerHTML = sentFilters.map(([k, l]) => `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.stars === k}">${l}</button>`).join("");
+  $("sent-filter").onclick = (e) => { if (e.target.dataset.k) { state.stars = e.target.dataset.k; pageReviews(); } };
+  const themeNames = ["all", ...d.themes];
+  $("theme-filter").innerHTML = themeNames.map(t => `<button class="chip" type="button" data-t="${esc(t)}" aria-pressed="${(state.theme || "all") === t}">${t === "all" ? "Tous les thèmes" : esc(t)}</button>`).join("");
+  $("theme-filter").onclick = (e) => { if (e.target.dataset.t) { state.theme = e.target.dataset.t; pageReviews(); } };
+  const list = d.latest_reviews
+    .filter(r => state.stars === "all" || r.sentiment === state.stars)
+    .filter(r => !state.theme || state.theme === "all" || r.theme === state.theme).slice(0, 30);
   $("review-list").innerHTML = list.length ? list.map(r => `<li>${esc(r.comment)}
     <div class="meta"><span class="stars" aria-label="${r.rating} sur 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
-    · ${fmtDate.format(new Date(r.feedback_date))}${r.segment ? " · client " + esc(r.segment) : ""}</div></li>`).join("")
+    · ${fmtDate.format(new Date(r.feedback_date))}
+    ${r.theme ? `<span class="tag">${esc(r.theme)}</span>` : ""}
+    ${r.sentiment ? `<span class="tag"><span class="s" style="background:${SENT[r.sentiment][1]}"></span>${SENT[r.sentiment][0]}</span>` : ""}</div></li>`).join("")
     : `<li class="muted">Aucun avis de ce type récemment.</li>`;
 }
 
@@ -495,7 +535,7 @@ function pageHow() {
         <div class="stage"><div class="n">1</div><b>Réception</b><p>Les exports du jour arrivent tels quels : caisse, site, logiciel de réservation…</p><div class="tools">CSV · Python</div></div>
         <div class="stage"><div class="n">2</div><b>Contrat</b><p>Un fichier YAML relie leurs colonnes au modèle commun et refuse tout fichier non conforme.</p><div class="tools">YAML · dlt</div></div>
         <div class="stage"><div class="n">3</div><b>Nettoyage</b><p>Typage, doublons supprimés, lignes suspectes mises en quarantaine.</p><div class="tools">DuckDB · dbt</div></div>
-        <div class="stage"><div class="n">4</div><b>Modélisation</b><p>Faits incrémentaux, historique des clients et des prix (SCD2), indicateurs.</p><div class="tools">dbt · 27 tests</div></div>
+        <div class="stage"><div class="n">4</div><b>IA et modélisation</b><p>Une IA lit chaque avis (thème, sentiment). Faits incrémentaux, historique SCD2, indicateurs.</p><div class="tools">fastembed · dbt · 31 tests</div></div>
         <div class="stage"><div class="n">5</div><b>Publication</b><p>Le tableau de bord est reconstruit et publié chaque nuit à 5 h 30.</p><div class="tools">GitHub Actions · Pages</div></div>
       </div>
     </section>
@@ -510,7 +550,7 @@ function pageHow() {
     </section>
     <section class="card">
       <h3>Technologies</h3><p class="note">Toutes gratuites et open source</p>
-      ${["Python", "dlt", "DuckDB", "dbt-core", "SQL", "GitHub Actions", "GitHub Pages", "HTML / SVG"].map(t => `<span class="pill">${t}</span>`).join("")}
+      ${["Python", "dlt", "DuckDB", "dbt-core", "SQL", "IA multilingue locale (fastembed)", "GitHub Actions", "GitHub Pages", "HTML / SVG"].map(t => `<span class="pill">${t}</span>`).join("")}
       <p style="margin:8px 0 0"><a href="https://github.com/raskel00/pulse" target="_blank" rel="noopener">Voir le code source sur GitHub →</a></p>
     </section>`;
 }
@@ -560,7 +600,7 @@ fetch("data/pulse.json").then(r => r.json()).then(json => {
   $("industry-switch").innerHTML = names.map(n => `<button type="button" data-v="${n}">${esc(data.industries[n].display_name)}</button>`).join("");
   $("period-switch").innerHTML = PERIODS.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join("");
   $("tabs").onclick = e => { const v = e.target.closest("button")?.dataset.v; if (v) { state.tab = v; render(); window.scrollTo({ top: 0 }); } };
-  $("industry-switch").onclick = e => { const v = e.target.dataset.v; if (v) { state.industry = v; render(); } };
+  $("industry-switch").onclick = e => { const v = e.target.dataset.v; if (v) { state.industry = v; state.theme = "all"; render(); } };
   $("period-switch").onclick = e => { const v = e.target.dataset.v; if (v) { state.period = +v; render(); } };
   $("exported").textContent = "Dernière mise à jour : " + fmtDate.format(new Date(data.exported_at)) + ".";
   render();

@@ -17,7 +17,7 @@ from pulse.ingest import WAREHOUSE_PATH
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "dashboard" / "data" / "pulse.json"
-RUN_RESULTS = ROOT / "transform" / "target" / "run_results.json"
+RUN_RESULTS = [ROOT / "transform" / "target" / name for name in ("run_results_silver.json", "run_results.json")]
 
 
 def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> list[dict]:
@@ -37,17 +37,38 @@ def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) 
 
 
 def _quality_summary() -> dict:
-    if not RUN_RESULTS.exists():
+    runs = [json.loads(p.read_text(encoding="utf-8")) for p in RUN_RESULTS if p.exists()]
+    if not runs:
         return {}
-    results = json.loads(RUN_RESULTS.read_text(encoding="utf-8"))
-    tests = [r for r in results["results"] if r["unique_id"].startswith("test.")]
+    results = [r for run in runs for r in run["results"]]
+    tests = [r for r in results if r["unique_id"].startswith("test.")]
     return {
-        "generated_at": results["metadata"]["generated_at"],
+        "generated_at": max(run["metadata"]["generated_at"] for run in runs),
         "tests_total": len(tests),
         "tests_passed": sum(r["status"] == "pass" for r in tests),
         "tests_failed": [r["unique_id"].split(".")[2] for r in tests if r["status"] in ("fail", "error")],
-        "models_built": sum(r["unique_id"].startswith(("model.", "snapshot.")) for r in results["results"]),
+        "models_built": sum(r["unique_id"].startswith("model.") for r in results),
     }
+
+
+def _ai_evaluation(con: duckdb.DuckDBPyConnection, industry: str) -> dict | None:
+    has_table = con.execute(
+        "select count(*) from information_schema.tables where table_schema = 'ai' and table_name = 'evaluation'"
+    ).fetchone()[0]
+    if not has_table:
+        return None
+    rows = _rows(con, """
+        select sum(reviews) as reviews,
+               sum(reviews) filter (where true_theme = predicted_theme) / sum(reviews) as theme_accuracy,
+               sum(reviews) filter (where true_sentiment = predicted_sentiment) / sum(reviews) as sentiment_accuracy
+        from ai.evaluation where industry = ?
+    """, [industry])
+    per_theme = _rows(con, """
+        select true_theme as theme, sum(reviews) as reviews,
+               sum(reviews) filter (where true_theme = predicted_theme) / sum(reviews) as recall
+        from ai.evaluation where industry = ? group by 1 order by 1
+    """, [industry])
+    return {**rows[0], "per_theme": per_theme, "model": "paraphrase-multilingual-MiniLM-L12-v2"} if rows and rows[0]["reviews"] else None
 
 
 def export(output: Path = OUTPUT) -> Path:
@@ -109,10 +130,16 @@ def export(output: Path = OUTPUT) -> Path:
                 group by 1 order by reviews desc
             """, [industry]),
             "latest_reviews": _rows(con, """
-                select feedback_date, rating, comment, customer_segment_at_feedback as segment
+                select feedback_date, rating, comment, customer_segment_at_feedback as segment, theme, sentiment
                 from gold.fct_feedback where industry = ? and comment is not null
-                order by submitted_at desc limit 80
+                order by submitted_at desc limit 120
             """, [industry]),
+            "daily_theme": _rows(con, """
+                select day, theme, reviews, positive_reviews, negative_reviews
+                from gold.mart_feedback_themes where industry = ? order by day
+            """, [industry]),
+            "themes": list(contract.feedback_themes),
+            "ai_evaluation": _ai_evaluation(con, industry),
             "quarantine": _rows(con, """
                 select entity, rejection_reason, count(*) as rows, max(batch_date) as last_seen
                 from silver.quarantine where industry = ?

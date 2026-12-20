@@ -48,3 +48,21 @@ entities:
       submitted_at: reviewed_at
       rating: score
       comment: review_text
+
+# Review themes: a few sentences describe each theme.
+# The AI files each review under the closest theme by meaning.
+feedback_themes:
+  Cleanliness:
+    - The room was clean or dirty
+    - Hygiene of the bathroom, sheets and towels
+  Staff:
+    - The hotel staff and reception team
+    - Service, friendliness and helpfulness of employees
+    - Nobody came to help us, long wait at the desk
+  Location:
+    - The hotel location, neighbourhood and noise
+    - Distance to the city centre and transport, the view
+    - Far away from attractions, we needed a car or taxi
+  Value:
+    - Price and value for money
+    - The hotel was expensive or cheap, fees and charges

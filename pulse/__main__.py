@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 from datetime import date, timedelta
@@ -40,7 +41,21 @@ def cmd_ingest(args: argparse.Namespace) -> None:
 
 
 def cmd_dbt(_: argparse.Namespace) -> None:
-    subprocess.run(["dbt", "build"], cwd=DBT_DIR, check=True)
+    # Silver d'abord, puis l'IA enrichit les avis validés, puis Gold les utilise.
+    subprocess.run(["dbt", "build", "--select", "models/silver"], cwd=DBT_DIR, check=True)
+    # dbt réécrit run_results.json à chaque appel : on garde celui de Silver pour la page qualité.
+    shutil.copy(DBT_DIR / "target" / "run_results.json", DBT_DIR / "target" / "run_results_silver.json")
+    cmd_enrich(_)
+    subprocess.run(["dbt", "build", "--exclude", "models/silver"], cwd=DBT_DIR, check=True)
+
+
+def cmd_enrich(_: argparse.Namespace) -> None:
+    from pulse.enrich import run_enrichment
+    from pulse.evaluate import LABELS_DIR, run_evaluation
+
+    print("Avis enrichis par l'IA :", run_enrichment())
+    if any(LABELS_DIR.glob("*/*.csv")):
+        print("Précision de l'IA :", run_evaluation())
 
 
 def cmd_export(_: argparse.Namespace) -> None:
@@ -74,7 +89,8 @@ def main(argv: list[str] | None = None) -> None:
     ing.add_argument("--industry", default="all")
     ing.set_defaults(func=cmd_ingest)
 
-    sub.add_parser("transform", help="dbt build (Silver, Gold, tests)").set_defaults(func=cmd_dbt)
+    sub.add_parser("transform", help="dbt build Silver, IA, puis Gold (avec tests)").set_defaults(func=cmd_dbt)
+    sub.add_parser("enrich", help="Sentiment et thème des avis, puis mesure de précision").set_defaults(func=cmd_enrich)
 
     sub.add_parser("export", help="Exporte Gold vers le tableau de bord").set_defaults(func=cmd_export)
 

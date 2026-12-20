@@ -35,6 +35,12 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
 
+      # Le modèle d'IA (220 Mo) est gardé en cache entre deux passages.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pulse-models
+          key: pulse-models-paraphrase-multilingual-MiniLM-L12-v2
+
       - name: Tests unitaires
         run: python -m pytest -q tests
 
@@ -44,7 +50,7 @@ jobs:
       - name: Ingestion (landing -> Bronze)
         run: python -m pulse ingest
 
-      - name: Transformation et tests de qualité (dbt build)
+      - name: Transformation, IA sur les avis et tests de qualité
         run: python -m pulse transform
 
       - name: Export du tableau de bord

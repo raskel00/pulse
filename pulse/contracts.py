@@ -61,6 +61,8 @@ class Contract:
     currency: str
     language: str
     entities: dict[str, Entity]
+    # Thème -> phrases qui le décrivent, pour la classification des avis par l'IA.
+    feedback_themes: dict[str, list[str]]
 
 
 def load_contract(industry: str, contracts_dir: Path = CONTRACTS_DIR) -> Contract:
@@ -102,7 +104,19 @@ def parse_contract(raw: dict) -> Contract:
         currency=raw["currency"],
         language=raw.get("language", "en"),
         entities=entities,
+        feedback_themes=_parse_themes(raw.get("feedback_themes") or {}),
     )
+
+
+def _parse_themes(raw: dict) -> dict[str, list[str]]:
+    themes = {}
+    for name, phrases in raw.items():
+        if not isinstance(phrases, list) or not phrases or not all(isinstance(p, str) for p in phrases):
+            raise ContractError(f"Thème « {name} » : il faut une liste de phrases")
+        themes[str(name)] = phrases
+    if len(themes) == 1:
+        raise ContractError("Il faut au moins deux thèmes pour classer les avis")
+    return themes
 
 
 def available_industries(contracts_dir: Path = CONTRACTS_DIR) -> list[str]:

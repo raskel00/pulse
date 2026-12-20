@@ -4,3 +4,4 @@ duckdb==2.0.1
 Faker==40.83.0
 PyYAML==6.0.5
 pytest==9.*
+fastembed==0.10.0

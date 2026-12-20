@@ -13,3 +13,17 @@ sources:
       - name: offerings
       - name: transactions
       - name: feedback
+
+  - name: ai
+    description: Résultats de l'enrichissement IA des avis (pulse/enrich.py), écrits entre Silver et Gold.
+    schema: ai
+    tables:
+      - name: feedback_enrichment
+        columns:
+          - name: feedback_key
+            data_tests: [unique, not_null]
+          - name: sentiment
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [positive, neutral, negative]
