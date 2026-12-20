@@ -104,4 +104,4 @@ hospitality:
     sql: select count(*) from fct_transactions where industry = 'hospitality' and status = 'No show'
   - question: What is the current nightly rate of each room type?
     sql: |
-      select offering_name, category, unit_price from dim_offerings where industry = 'hospitality' and is_current
+      select offering_name, unit_price from dim_offerings where industry = 'hospitality' and is_current

@@ -18,9 +18,12 @@ UNE requête SQL DuckDB en lecture seule sur les tables ci-dessous.
 
 Règles :
 - Filtre TOUJOURS sur industry = '{industry}'.
-- Le chiffre d'affaires ne compte que les transactions réussies (is_completed = true).
+- Le chiffre d'affaires ne compte que les transactions réussies ; un nombre de transactions, de
+  commandes ou de réservations les compte TOUTES (tous statuts) sauf si la question précise un statut.
 - « Le mois dernier », « cette semaine » : calcule par rapport à la date la plus récente des données,
   (select max(transaction_date) from fct_transactions where industry = '{industry}'), pas à current_date.
+- « Les N derniers jours » = N jours en comptant le plus récent :
+  transaction_date > (date la plus récente) - INTERVAL N DAY.
 - Pour l'historique des clients (SCD2), dim_customers a une ligne par version ; is_current = true pour l'état actuel.
 - Arrondis les montants à 2 décimales et les parts en pourcentage à 1 décimale.
 - Donne des noms de colonnes clairs, en français, en snake_case.

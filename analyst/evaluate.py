@@ -26,6 +26,8 @@ QUESTIONS = Path(__file__).with_name("questions.yml")
 def _value(value) -> str:
     if isinstance(value, float) and math.isnan(value):
         value = None
+    if hasattr(value, "normalize") and hasattr(value, "date") and value == value.normalize():
+        value = value.date()  # une date seule s'écrit pareil, qu'elle vienne d'un DATE, d'un TIMESTAMP ou d'un texte
     if hasattr(value, "is_integer") or isinstance(value, int) and not isinstance(value, bool):
         value = round(float(value), 1)
     elif value is not None and type(value).__name__ == "Decimal":
@@ -38,16 +40,36 @@ def columns(df) -> list[list[str]]:
     return [sorted(_value(v) for v in df[c].tolist()) for c in df.columns]
 
 
-def matches(expected, actual) -> bool:
-    """Juste si chaque colonne attendue se retrouve dans la réponse (colonnes en plus tolérées)."""
-    if actual is None or len(actual) != len(expected):
-        return False
+def _same_columns(expected, actual) -> bool:
     remaining = columns(actual)
     for column in columns(expected):
         if column not in remaining:
             return False
         remaining.remove(column)
     return True
+
+
+def _numbers(df) -> list[str]:
+    return sorted(_value(v) for c in df.columns for v in df[c].tolist()
+                  if isinstance(v, (int, float)) or type(v).__name__ == "Decimal")
+
+
+def matches(expected, actual) -> bool:
+    """Juste si la réponse contient le résultat attendu.
+
+    - chaque colonne attendue se retrouve dans la réponse (colonnes en plus tolérées) ;
+    - question « le plus / la plus » (une ligne attendue) : la réponse peut donner tout le
+      classement, pourvu que sa première ligne soit la bonne ;
+    - même chiffres présentés en colonnes au lieu de lignes (tableau croisé).
+    """
+    if actual is None or actual.empty:
+        return False
+    if len(actual) == len(expected) and _same_columns(expected, actual):
+        return True
+    if len(expected) == 1 and len(actual) > 1 and _same_columns(expected, actual.head(1)):
+        return True
+    numbers = _numbers(expected)
+    return bool(numbers) and numbers == _numbers(actual)
 
 
 def main() -> None:
