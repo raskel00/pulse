@@ -8,7 +8,8 @@ import urllib.error
 import urllib.request
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-DEFAULT_MODEL = "gemini-3.6-flash"
+# Flash-Lite : rapide et le plus généreux en quota gratuit ; modifiable avec PULSE_LLM_MODEL.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 
 class LLMError(RuntimeError):

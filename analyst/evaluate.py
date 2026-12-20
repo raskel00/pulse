@@ -55,7 +55,7 @@ def main() -> None:
     parser.add_argument("--source", help="Dossier ou URL des fichiers Parquet Gold")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--oracle", action="store_true", help="Utilise les requêtes de référence au lieu du modèle")
-    parser.add_argument("--pause", type=float, default=4.0, help="Secondes entre deux questions (quota gratuit)")
+    parser.add_argument("--pause", type=float, default=13.0, help="Secondes entre deux questions (quota gratuit)")
     args = parser.parse_args()
 
     con = connect(args.source)
@@ -87,6 +87,11 @@ def main() -> None:
         "details": details,
     }
     print(f"Exactitude : {passed}/{len(details)} ({result['accuracy']:.0%})")
+    unavailable = [d for d in details if d["error"].startswith(("Le modèle", "Réponse du modèle", "La clé"))]
+    if unavailable:
+        # Un quota dépassé ou une panne ne dit rien de la qualité de l'analyste : on ne publie pas ce score.
+        print(f"{len(unavailable)} question(s) sans réponse du modèle : score non publié.")
+        return
     if args.output:
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
 

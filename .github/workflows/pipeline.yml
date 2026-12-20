@@ -58,10 +58,16 @@ jobs:
         run: python -m pulse transform
 
       - name: Export du tableau de bord
-        run: python -m pulse export
+        run: |
+          python -m pulse export
+          echo "IS_SUNDAY=$([ "$(date -u +%u)" = 7 ] && echo true || echo false)" >> "$GITHUB_ENV"
+          # Reprend le dernier score publié de l'analyste, remplacé seulement par une nouvelle mesure complète.
+          curl -fsS https://raskel00.github.io/pulse/data/analyst_eval.json -o dashboard/data/analyst_eval.json || true
 
+      # Une fois par semaine (dimanche) ou à la demande : économise le quota gratuit du modèle,
+      # partagé avec l'appli. Le dernier score reste publié entre deux mesures.
       - name: Évaluation de l'analyste IA (30 questions)
-        if: env.HAS_GEMINI == 'true' && github.event_name != 'pull_request'
+        if: env.HAS_GEMINI == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && env.IS_SUNDAY == 'true'))
         continue-on-error: true
         timeout-minutes: 15
         env:
