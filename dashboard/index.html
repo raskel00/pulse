@@ -72,8 +72,9 @@
 
   .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px; }
   .tiles.four { grid-template-columns: repeat(4, 1fr); }
-  @media (max-width: 1080px) { .tiles, .tiles.four { grid-template-columns: repeat(3, 1fr); } }
-  @media (max-width: 640px) { .tiles, .tiles.four { grid-template-columns: 1fr 1fr; } .tile .value { font-size: 20px !important; } }
+  .tiles.six { grid-template-columns: repeat(6, 1fr); }
+  @media (max-width: 1080px) { .tiles, .tiles.four, .tiles.six { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 640px) { .tiles, .tiles.four, .tiles.six { grid-template-columns: 1fr 1fr; } .tile .value { font-size: 20px !important; } }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
   .tile .label { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 5px; }
   .tile .value { font-size: 24px; font-weight: 650; margin-top: 4px; letter-spacing: -0.01em; }
@@ -141,6 +142,24 @@
   td code { background: var(--surface-2); padding: 1px 6px; border-radius: 5px; }
   .pill { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); margin: 0 6px 6px 0; }
 
+  .import-card { padding: 0; overflow: hidden; }
+  .import-card > .note, .import-card > .import-error { padding: 0 18px 14px; }
+  .drop { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; padding: 22px 18px;
+          border: 2px dashed var(--axis); border-radius: 14px; margin: 12px; background: var(--surface-2); transition: background .15s, border-color .15s; }
+  .drop.over { border-color: var(--series); background: var(--series-wash); }
+  @media (max-width: 760px) { .drop { grid-template-columns: 1fr; text-align: center; } .drop-icon { margin: 0 auto; } }
+  .drop-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--series); color: #fff; display: grid; place-items: center; font-size: 22px; }
+  .drop-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .drop-actions a { text-decoration: none; }
+  .link-btn.primary { background: var(--series); color: #fff; border-color: transparent; }
+  .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--series); cursor: pointer; text-decoration: underline; }
+  .map-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (max-width: 900px) { .map-grid { grid-template-columns: 1fr 1fr; } }
+  .map-field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+  .map-field select { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--surface); border: 1px solid var(--border);
+                      border-radius: 8px; padding: 6px 8px; min-width: 0; }
+  .import-error { color: var(--bad-text); font-size: 13.5px; }
+
   footer { color: var(--ink-2); font-size: 13px; padding: 10px 0 40px; }
   [hidden] { display: none !important; }
   .skeleton { color: var(--ink-2); padding: 80px 0; text-align: center; }
@@ -201,7 +220,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 const sum = (rows, f) => rows.reduce((t, r) => t + (typeof f === "function" ? f(r) : (r[f] || 0)), 0);
 const dec = (v, n = 2) => v.toFixed(n).replace(".", ",");
 
-const TABS = [["overview", "Vue d'ensemble"], ["customers", "Clients"], ["reviews", "Avis"], ["analyst", "Analyste IA"], ["quality", "Qualité"], ["how", "Comment ça marche"]];
+const TABS = [["overview", "Vue d'ensemble"], ["customers", "Clients"], ["reviews", "Avis"], ["analyst", "Analyste IA"], ["import", "Vos données"], ["quality", "Qualité"], ["how", "Comment ça marche"]];
 const PERIODS = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
 const state = { industry: null, tab: "overview", period: 30, stars: "all", theme: "all" };
 let data, analystEval = null;
@@ -586,6 +605,291 @@ function pageAnalyst() {
         style="width:100%;height:780px;border:0;display:block" loading="lazy"></iframe></section>` : ""}`;
 }
 
+// ============================================================ vos données (import CSV, tout reste dans le navigateur)
+const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const tokens = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+const ROLES = [
+  ["date", "Date", ["date", "jour", "day", "datetime", "timestamp", "created", "horodatage"]],
+  ["amount", "Montant", ["montant", "amount", "total", "ca", "chiffre", "revenue", "revenu", "sales", "vente", "ventes", "prix", "price", "valeur", "value", "ttc", "ht", "paid", "paye", "recette"]],
+  ["rating", "Note client", ["note", "rating", "score", "etoiles", "stars", "satisfaction"]],
+  ["status", "Statut", ["statut", "status", "etat", "state"]],
+  ["channel", "Canal", ["canal", "channel", "source", "origine", "plateforme", "platform", "magasin", "store", "boutique", "agence", "site"]],
+  ["category", "Catégorie", ["categorie", "category", "famille", "rayon", "departement", "department", "gamme", "type"]],
+  ["product", "Produit", ["produit", "product", "article", "item", "sku", "designation", "libelle", "service", "offre"]],
+  ["customer", "Client", ["client", "customer", "acheteur", "buyer", "email", "telephone", "phone", "user", "patient", "abonne"]],
+];
+const FAILED = /annul|cancel|rembours|refund|retour|return|echou|echec|fail|rejet|declin|impaye|unpaid|no.?show|perdu|lost|void/;
+const CURRENCIES = ["XOF", "XAF", "NGN", "GHS", "KES", "MAD", "EUR", "USD", "GBP", "CAD", "CHF"];
+const CURRENCY_HINTS = { fcfa: "XOF", cfa: "XOF", xof: "XOF", xaf: "XAF", ngn: "NGN", naira: "NGN", ghs: "GHS", kes: "KES", mad: "MAD", dh: "MAD",
+  eur: "EUR", euro: "EUR", euros: "EUR", usd: "USD", dollar: "USD", dollars: "USD", gbp: "GBP", cad: "CAD", chf: "CHF" };
+const imp = { file: null, parsed: null, map: {}, currency: "EUR", dayFirst: true, error: "" };
+
+function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, "");
+  const firstLine = text.split(/\r?\n/, 1)[0];
+  const delim = [";", ",", "\t", "|"].map(d => [d, firstLine.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else quoted = false; } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === delim) { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0].trim() !== "") rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  const header = (rows.shift() || []).map((h, i) => h.trim() || `Colonne ${i + 1}`);
+  return { header, rows };
+}
+const NUMBERISH = /^[-+]?[^\d\s-]{0,4}\s*\d[\d\s\u00a0\u202f.,']*\s*[^\d\s]{0,5}$/;
+function toNumber(s) {
+  s = String(s ?? "").trim();
+  if (!NUMBERISH.test(s)) return NaN;
+  const neg = /^-/.test(s);
+  s = s.replace(/[^\d.,]/g, "");
+  const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
+  if (lc > ld) s = s.replace(/\./g, "").replace(",", ".");   // 1.234,56 ou 1234,56
+  else s = s.replace(/,/g, "");                                  // 1,234.56
+  const v = parseFloat(s);
+  return neg ? -v : v;
+}
+function dateParts(s) {
+  s = String(s ?? "").trim(); let m;
+  if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return { y: +m[1], a: +m[2], b: +m[3], iso: true };
+  if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/))) return { y: +(m[3].length === 2 ? "20" + m[3] : m[3]), a: +m[1], b: +m[2], iso: false };
+  return null;
+}
+function toDay(s, dayFirst) {
+  const p = dateParts(s); if (!p) return null;
+  const [mo, d] = p.iso ? [p.a, p.b] : dayFirst ? [p.b, p.a] : [p.a, p.b];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || p.y < 1990 || p.y > 2100) return null;
+  return `${p.y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+function columnProfile(parsed, i) {
+  const sample = parsed.rows.slice(0, 400).map(r => r[i] ?? "").filter(v => v.trim() !== "");
+  const n = Math.max(1, sample.length);
+  const nums = sample.map(toNumber).filter(v => !isNaN(v));
+  return { dateShare: sample.filter(v => dateParts(v)).length / n, numShare: nums.length / n,
+           max: nums.length ? Math.max(...nums) : 0, mean: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0,
+           distinct: new Set(sample).size, filled: sample.length };
+}
+function guessMapping(parsed) {
+  const prof = parsed.header.map((_, i) => columnProfile(parsed, i));
+  const used = new Set(), map = {};
+  const fits = (role, p) => role === "date" ? p.dateShare >= 0.6
+    : role === "amount" ? p.numShare >= 0.8 && p.dateShare < 0.5
+    : role === "rating" ? p.numShare >= 0.8 && p.max <= 10
+    : p.dateShare < 0.5 && !(p.numShare >= 0.95 && role !== "customer" && role !== "product");
+  for (const [role, , words] of ROLES) {
+    const i = parsed.header.findIndex((h, i) => !used.has(i) && tokens(h).some(t => words.includes(t)) && fits(role, prof[i]));
+    if (i >= 0) { map[role] = i; used.add(i); }
+  }
+  if (map.date === undefined) {
+    const i = prof.findIndex((p, i) => !used.has(i) && p.dateShare >= 0.8);
+    if (i >= 0) { map.date = i; used.add(i); }
+  }
+  if (map.amount === undefined) {  // à défaut, la colonne numérique aux plus grandes valeurs
+    const cands = prof.map((p, i) => [p, i]).filter(([p, i]) => !used.has(i) && p.numShare >= 0.9 && p.dateShare < 0.5).sort((a, b) => b[0].mean - a[0].mean);
+    if (cands.length) { map.amount = cands[0][1]; used.add(cands[0][1]); }
+  }
+  let currency = "EUR";
+  for (const h of parsed.header) for (const t of tokens(h)) if (CURRENCY_HINTS[t]) currency = CURRENCY_HINTS[t];
+  if (map.amount !== undefined) {
+    const v = parsed.rows.slice(0, 50).map(r => norm(r[map.amount])).join(" ");
+    for (const [k, c] of Object.entries(CURRENCY_HINTS)) if (new RegExp(`\\b${k}\\b`).test(v)) currency = c;
+    if (/€/.test(v)) currency = "EUR"; else if (/\$/.test(v)) currency = "USD"; else if (/₦/.test(v)) currency = "NGN"; else if (/£/.test(v)) currency = "GBP";
+  }
+  // Jour avant mois (21/03) sauf si une date du fichier prouve l'inverse (03/21).
+  let dayFirst = true;
+  if (map.date !== undefined) {
+    const ps = parsed.rows.slice(0, 2000).map(r => dateParts(r[map.date])).filter(p => p && !p.iso);
+    if (ps.some(p => p.b > 12) && !ps.some(p => p.a > 12)) dayFirst = false;
+  }
+  return { map, currency, dayFirst };
+}
+
+function analyseImport() {
+  const { parsed, map, dayFirst } = imp, col = (r, role) => map[role] === undefined ? "" : (r[map[role]] ?? "").trim();
+  const recs = []; let skipped = 0;
+  for (const r of parsed.rows) {
+    const day = toDay(col(r, "date"), dayFirst), amount = toNumber(col(r, "amount"));
+    if (!day || isNaN(amount)) { skipped++; continue; }
+    const rating = toNumber(col(r, "rating"));
+    recs.push({ day, amount, failed: map.status !== undefined && FAILED.test(norm(col(r, "status"))) || amount < 0,
+      category: col(r, "category") || "Non renseigné", product: col(r, "product") || "Non renseigné",
+      channel: col(r, "channel") || "Non renseigné", customer: col(r, "customer"), rating: isNaN(rating) ? null : rating });
+  }
+  recs.sort((a, b) => a.day < b.day ? -1 : 1);
+  const byDay = new Map();
+  if (recs.length) {  // tous les jours entre la première et la dernière vente, même sans vente
+    for (let d = new Date(recs[0].day + "T00:00:00Z"); d <= new Date(recs[recs.length - 1].day + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+      const k = d.toISOString().slice(0, 10);
+      byDay.set(k, { day: k, revenue: 0, transactions: 0, completed: 0, ratingSum: 0, ratings: 0 });
+    }
+  }
+  for (const r of recs) {
+    const d = byDay.get(r.day); d.transactions++;
+    if (!r.failed) { d.revenue += r.amount; d.completed++; }
+    if (r.rating !== null) { d.ratingSum += r.rating; d.ratings++; }
+  }
+  const group = (key) => {
+    const g = new Map();
+    for (const r of recs) {
+      const k = r[key]; if (!g.has(k)) g.set(k, { name: k, revenue: 0, transactions: 0, failed: 0 });
+      const x = g.get(k); x.transactions++; if (r.failed) x.failed++; else x.revenue += r.amount;
+    }
+    return [...g.values()];
+  };
+  return { recs, skipped, daily: [...byDay.values()], group };
+}
+
+function importTile(label, help, value) {
+  return `<div class="card tile"><div class="label">${label}<i class="info" tabindex="0" aria-label="${esc(help)}" data-tip="${esc(help)}">i</i></div><div class="value">${value}</div></div>`;
+}
+
+function pageImport() {
+  $("insights").innerHTML = imp.parsed ? "" : `<li><span class="dot" aria-hidden="true">↥</span><span>Déposez l'export de vos ventes (CSV) : Pulse en tire votre tableau de bord en quelques secondes.</span></li>
+    <li><span class="dot" aria-hidden="true">🔒</span><span>Le fichier est lu <b>dans votre navigateur</b> : rien n'est envoyé ni enregistré.</span></li>`;
+  $("hero-sub").textContent = imp.parsed ? `Vos données · ${imp.file} · ${fmtInt.format(imp.parsed.rows.length)} lignes` : "Vos données · aucun fichier chargé";
+  const roleSelect = ([role, label]) => `<label class="map-field"><span>${label}${role === "date" || role === "amount" ? " *" : ""}</span>
+    <select data-role="${role}"><option value="">— aucune —</option>${imp.parsed.header.map((h, i) => `<option value="${i}" ${imp.map[role] === i ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`;
+  $("app").innerHTML = `
+    <section class="card import-card">
+      <div class="drop" id="drop">
+        <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
+        <div class="drop-icon" aria-hidden="true">↥</div>
+        <div><b>${imp.parsed ? "Changer de fichier" : "Déposez votre fichier CSV ici"}</b>
+          <div class="muted" style="font-size:13px">ou <button type="button" class="linkish" id="pick">choisissez-le sur votre ordinateur</button>.
+          Une ligne par vente : il faut au moins une date et un montant. Séparateur, format des dates et des nombres détectés tout seuls.</div></div>
+        <div class="drop-actions">
+          <button type="button" class="link-btn primary" id="sample">Essayer avec un exemple</button>
+          <a class="link-btn" href="exemples/ventes-boutique.csv" download>Télécharger l'exemple</a>
+        </div>
+      </div>
+      <p class="note" style="margin:10px 0 0">🔒 Le fichier est lu dans votre navigateur. Rien n'est envoyé sur internet ni conservé : fermez l'onglet et tout disparaît.</p>
+      ${imp.error ? `<p class="import-error">${esc(imp.error)}</p>` : ""}
+    </section>
+    ${imp.parsed ? `<section class="card" style="margin-top:12px">
+      <div class="card-head"><div><h3>Colonnes reconnues</h3><p class="note">Pulse a deviné le rôle de chaque colonne. Corrigez si besoin : le tableau se met à jour aussitôt.</p></div></div>
+      <div class="map-grid">${ROLES.map(roleSelect).join("")}
+        <label class="map-field"><span>Devise</span><select id="ccy">${CURRENCIES.map(c => `<option ${c === imp.currency ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+        <label class="map-field"><span>Format des dates</span><select id="dayfirst"><option value="1" ${imp.dayFirst ? "selected" : ""}>jour/mois (31/12)</option><option value="0" ${imp.dayFirst ? "" : "selected"}>mois/jour (12/31)</option></select></label>
+      </div><div id="import-status" class="note" style="margin:10px 0 0"></div></section>
+      <div id="import-result"></div>` : ""}`;
+
+  const load = (name, text) => {
+    try {
+      const parsed = parseCsv(text);
+      if (!parsed.rows.length) throw new Error("Le fichier ne contient aucune ligne de données.");
+      Object.assign(imp, { file: name, parsed, error: "" }, guessMapping(parsed));
+    } catch (e) { Object.assign(imp, { parsed: null, error: `Lecture impossible : ${e.message}` }); }
+    pageImport();
+  };
+  const readFile = (f) => {
+    if (!f) return;
+    if (f.size > 60e6) { imp.error = "Fichier trop gros pour la démo (60 Mo au plus)."; return pageImport(); }
+    const reader = new FileReader();
+    reader.onload = () => {
+      let text = reader.result;
+      // Un export Excel en Windows-1252 donne des caractères illisibles en UTF-8 : on relit dans le bon encodage.
+      if (text.includes("\uFFFD")) { const r2 = new FileReader(); r2.onload = () => load(f.name, r2.result); r2.readAsText(f, "windows-1252"); return; }
+      load(f.name, text);
+    };
+    reader.readAsText(f, "utf-8");
+  };
+  $("pick").onclick = () => $("file").click();
+  $("file").onchange = (e) => readFile(e.target.files[0]);
+  const drop = $("drop");
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); readFile(e.dataTransfer.files[0]); };
+  $("sample").onclick = () => fetch("exemples/ventes-boutique.csv").then(r => r.text()).then(t => load("ventes-boutique.csv (exemple)", t));
+  if (!imp.parsed) return;
+  document.querySelectorAll(".map-grid select[data-role]").forEach(s => s.onchange = () => {
+    const v = s.value === "" ? undefined : +s.value;
+    for (const k of Object.keys(imp.map)) if (imp.map[k] === v) delete imp.map[k];  // une colonne n'a qu'un rôle
+    if (v === undefined) delete imp.map[s.dataset.role]; else imp.map[s.dataset.role] = v;
+    pageImport();
+  });
+  $("ccy").onchange = (e) => { imp.currency = e.target.value; renderImportResult(); };
+  $("dayfirst").onchange = (e) => { imp.dayFirst = e.target.value === "1"; renderImportResult(); };
+  renderImportResult();
+}
+
+function renderImportResult() {
+  const out = $("import-result"), status = $("import-status");
+  if (imp.map.date === undefined || imp.map.amount === undefined) {
+    status.innerHTML = `<span class="import-error">Choisissez au moins la colonne de date et celle du montant.</span>`;
+    out.innerHTML = ""; $("insights").innerHTML = ""; return;
+  }
+  const a = analyseImport(), recs = a.recs;
+  status.textContent = `${fmtInt.format(recs.length)} ventes lues` + (a.skipped ? `, ${fmtInt.format(a.skipped)} ligne${a.skipped > 1 ? "s" : ""} ignorée${a.skipped > 1 ? "s" : ""} (date ou montant illisible).` : ", aucune ligne ignorée.");
+  if (!recs.length) { out.innerHTML = `<p class="import-error">Aucune ligne n'a une date et un montant lisibles avec ces colonnes.</p>`; return; }
+  const m = (v, compact = true) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: imp.currency,
+    notation: compact ? "compact" : "standard", maximumFractionDigits: compact ? 1 : 0 }).format(v);
+  const ok = recs.filter(r => !r.failed), revenue = sum(ok, "amount");
+  const has = (role) => imp.map[role] !== undefined;
+  const rated = recs.filter(r => r.rating !== null);
+  const tiles = [
+    importTile("Chiffre d'affaires", "Somme des ventes réussies (hors annulées, remboursées ou retournées).", m(revenue)),
+    importTile("Ventes", "Nombre de lignes de vente lues, tous statuts.", fmtInt.format(recs.length)),
+    importTile("Panier moyen", "Chiffre d'affaires divisé par le nombre de ventes réussies.", m(revenue / Math.max(1, ok.length))),
+  ];
+  if (has("customer")) tiles.push(importTile("Clients différents", "Nombre de clients distincts dans le fichier.", fmtInt.format(new Set(recs.map(r => r.customer).filter(Boolean)).size)));
+  if (has("status")) tiles.push(importTile("Taux d'échec", "Part des ventes annulées, remboursées, retournées ou non payées, d'après la colonne de statut.", fmtPct.format(1 - ok.length / recs.length)));
+  if (rated.length) tiles.push(importTile("Note moyenne", `Moyenne des ${fmtInt.format(rated.length)} notes du fichier.`, dec(sum(rated, "rating") / rated.length) + (Math.max(...rated.map(r => r.rating)) <= 5 ? " / 5" : " / 10")));
+  const dim = has("category") ? ["category", "Par catégorie"] : has("product") ? ["product", "Par produit"] : null;
+  out.innerHTML = `
+    <section class="tiles ${tiles.length <= 4 ? "four" : tiles.length === 6 ? "six" : ""}" style="margin-top:12px">${tiles.join("")}</section>
+    <section class="row ${dim ? "r-2-1" : ""}">
+      <div class="card"><h3>Chiffre d'affaires par jour</h3><p class="note">Du ${fmtDate.format(new Date(a.daily[0].day))} au ${fmtDate.format(new Date(a.daily[a.daily.length - 1].day))}</p><div id="i-revenue"></div></div>
+      ${dim ? `<div class="card"><h3>${dim[1]}</h3><p class="note">Part du chiffre d'affaires, 10 premiers</p><div id="i-dim"></div></div>` : ""}
+    </section>
+    <section class="row r-1-1">
+      ${has("channel") ? `<div class="card"><h3>Ventes par canal</h3><p class="note">${has("status") ? "Survolez une barre pour voir son taux d'échec" : "Nombre de ventes"}</p><div id="i-chan"></div></div>` : ""}
+      ${has("product") && dim?.[0] !== "product" ? `<div class="card"><h3>Produits qui rapportent le plus</h3><p class="note">Chiffre d'affaires, 10 premiers</p><div id="i-prod"></div></div>` : ""}
+    </section>`;
+  const daily = a.daily;
+  lineChart($("i-revenue"), daily, { value: r => r.revenue, format: v => m(v), tipLabel: r => `${m(r.revenue, false)}<br>${fmtInt.format(r.transactions)} ventes` });
+  if (dim) {
+    const g = a.group(dim[0]).sort((x, y) => y.revenue - x.revenue).slice(0, 10);
+    barChart($("i-dim"), g, { label: r => r.name, value: r => r.revenue, format: v => fmtPct.format(v / Math.max(1, revenue)),
+      tip: r => `<b>${esc(r.name)}</b>${m(r.revenue, false)} · ${fmtInt.format(r.transactions)} ventes` });
+  }
+  if (has("channel")) {
+    const g = a.group("channel").sort((x, y) => y.transactions - x.transactions).slice(0, 10);
+    barChart($("i-chan"), g, { label: r => r.name, value: r => r.transactions, format: v => fmtInt.format(v),
+      tip: r => `<b>${esc(r.name)}</b>${fmtInt.format(r.transactions)} ventes · ${m(r.revenue, false)}${has("status") ? ` · ${fmtPct.format(r.failed / r.transactions)} d'échec` : ""}` });
+  }
+  if ($("i-prod")) {
+    const g = a.group("product").sort((x, y) => y.revenue - x.revenue).slice(0, 10);
+    barChart($("i-prod"), g, { label: r => r.name, value: r => r.revenue, format: v => m(v), maxLabel: 190,
+      tip: r => `<b>${esc(r.name)}</b>${m(r.revenue, false)} · ${fmtInt.format(r.transactions)} ventes` });
+  }
+
+  // Résumé automatique, comme pour la démo.
+  const tips = [];
+  const best = daily.reduce((x, y) => (y.revenue > x.revenue ? y : x));
+  tips.push(["★", `Meilleur jour : <b>${fmtLong.format(new Date(best.day))}</b>, avec ${m(best.revenue)}.`]);
+  if (daily.length >= 14) {
+    const last7 = sum(daily.slice(-7), "revenue"), prev7 = sum(daily.slice(-14, -7), "revenue");
+    if (prev7 > 0) { const d = (last7 - prev7) / prev7;
+      tips.push([d >= 0 ? "↗" : "↘", `Les 7 derniers jours sont <b>${fmtPct.format(Math.abs(d))} ${d >= 0 ? "au-dessus" : "en dessous"}</b> des 7 jours d'avant.`]); }
+  }
+  if (dim) { const g = a.group(dim[0]).sort((x, y) => y.revenue - x.revenue);
+    if (g.length > 1) tips.push(["◆", `<b>${esc(g[0].name)}</b> pèse ${fmtPct.format(g[0].revenue / Math.max(1, revenue))} du chiffre d'affaires.`]); }
+  if (has("channel") && has("status")) {
+    const g = a.group("channel").filter(c => c.transactions >= 20).map(c => ({ ...c, rate: c.failed / c.transactions })).sort((x, y) => y.rate - x.rate);
+    if (g.length > 1 && g[0].rate > 0) tips.push(["!", `Le canal <b>${esc(g[0].name)}</b> a le plus d'échecs : ${fmtPct.format(g[0].rate)}, contre ${fmtPct.format(1 - ok.length / recs.length)} en moyenne.`]);
+  }
+  $("insights").innerHTML = tips.slice(0, 4).map(([icon, text]) => `<li><span class="dot" aria-hidden="true">${icon}</span><span>${text}</span></li>`).join("");
+}
+
 function downloadCsv(rows) {
   const header = ["jour", "chiffre_affaires", "transactions", "transactions_reussies", "panier_moyen", "note_moyenne"];
   const lines = rows.map(r => [r.day, r.revenue, r.transactions, r.completed_transactions, r.average_order_value, r.avg_rating ?? ""].join(","));
@@ -595,15 +899,16 @@ function downloadCsv(rows) {
 }
 
 // ============================================================ navigation
-const PAGES = { overview: pageOverview, customers: pageCustomers, reviews: pageReviews, analyst: pageAnalyst, quality: pageQuality, how: pageHow };
+const PAGES = { overview: pageOverview, customers: pageCustomers, reviews: pageReviews, analyst: pageAnalyst, import: pageImport, quality: pageQuality, how: pageHow };
 function render() {
   const d = cur();
   $("hero-sub").textContent = `${d.display_name} · données à jour au ${fmtDate.format(new Date(d.last_day))} · montants en ${d.currency}`;
   document.querySelectorAll("#industry-switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.industry));
   document.querySelectorAll("#period-switch button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === state.period));
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === state.tab));
-  $("period-switch").hidden = ["quality", "how", "analyst"].includes(state.tab);
-  insights();
+  $("period-switch").hidden = ["quality", "how", "analyst", "import"].includes(state.tab);
+  $("industry-switch").hidden = state.tab === "import";
+  if (state.tab !== "import") insights();
   PAGES[state.tab]();
   history.replaceState(null, "", `#${state.industry}/${state.tab}/${state.period}`);
 }

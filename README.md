@@ -83,7 +83,8 @@ Le run quotidien complet : `python -m pulse daily`.
 - [ ] Étape 2 : MotherDuck, orchestration Dagster, alertes en cas d'échec
 - [x] Étape 3a : IA sur les avis (thème, sentiment, précision mesurée)
 - [x] Étape 3b : analyste qui répond aux questions en français ([`analyst/`](analyst/), text-to-SQL avec garde-fous, en ligne sur [pulse-analyst.streamlit.app](https://pulse-analyst.streamlit.app)) : **29 questions justes sur 30 (96,7 %)**, mesuré chaque dimanche
-- [ ] Étape 4 : import CSV assisté par IA, page d'accueil, vidéo de démo
+- [x] Étape 4a : **« Vos données »** : un visiteur dépose l'export CSV de ses ventes et obtient son tableau de bord ; colonnes, séparateur, dates et nombres détectés automatiquement, tout reste dans le navigateur ([essayer](https://raskel00.github.io/pulse/#ecommerce/import/30))
+- [ ] Étape 4b : page d'accueil, vidéo de démo
 
 ## Stack
 
