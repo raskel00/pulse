@@ -4,7 +4,7 @@
 
 Pulse est une plateforme de données de bout en bout : ingestion, entrepôt, modélisation en couches Bronze, Silver et Gold, tests de qualité, historisation SCD2, orchestration et tableau de bord public. Elle ne dépend d'aucune industrie : un fichier de contrat YAML relie les exports d'une entreprise au modèle commun, sans toucher au code.
 
-> Démo en ligne : _bientôt sur GitHub Pages_ · Industries de démonstration : e-commerce (Lagos, NGN) et hôtellerie (Europe, EUR)
+> **Démo en ligne : [raskel00.github.io/pulse](https://raskel00.github.io/pulse/)** (mise à jour chaque nuit) · Industries de démonstration : e-commerce (Lagos, NGN) et hôtellerie (Europe, EUR)
 
 ## Ce que montre le projet
 
