@@ -85,7 +85,7 @@ Le run quotidien complet : `python -m pulse daily`.
 - [x] Étape 1 : socle (génération, ingestion, dbt, tests, tableau de bord, CI)
 - [x] Étape 2 : entrepôt en ligne **Databricks** (tables Gold publiées chaque nuit en tables Delta dans Unity Catalog, nombre de lignes vérifié : [`pulse/databricks.py`](pulse/databricks.py)) et **alerte** en cas d'échec (ticket GitHub ouvert, puis fermé tout seul au retour au vert)
 - [x] Étape 3a : IA sur les avis (thème, sentiment, précision mesurée)
-- [x] Étape 3b : analyste qui répond aux questions en français ([`analyst/`](analyst/), text-to-SQL avec garde-fous, en ligne sur [pulse-analyst.streamlit.app](https://pulse-analyst.streamlit.app)) : **29 questions justes sur 30 (96,7 %)**, mesuré chaque dimanche
+- [x] Étape 3b : analyste qui répond aux questions en français ([`analyst/`](analyst/), text-to-SQL avec garde-fous, en ligne sur [pulse-analyst.streamlit.app](https://pulse-analyst.streamlit.app)) : **30 questions justes sur 30** à la dernière mesure, refaite chaque dimanche
 - [x] Étape 4a : **« Vos données »** : un visiteur dépose l'export CSV de ses ventes et obtient son tableau de bord ; colonnes, séparateur, dates et nombres détectés automatiquement, tout reste dans le navigateur ([essayer](https://raskel00.github.io/pulse/#ecommerce/import/30))
 - [ ] Étape 4b : page d'accueil, vidéo de démo
 
