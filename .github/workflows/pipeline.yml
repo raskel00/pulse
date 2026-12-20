@@ -10,6 +10,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Simuler une panne (pour tester l'alerte)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +49,12 @@ jobs:
         with:
           path: ~/.cache/pulse-models
           key: pulse-models-paraphrase-multilingual-MiniLM-L12-v2
+
+      - name: Panne simulée (test de l'alerte)
+        if: inputs.simulate_failure
+        run: |
+          echo "::error::Panne simulée à la demande pour tester l'alerte."
+          exit 1
 
       - name: Tests unitaires
         run: python -m pytest -q tests
@@ -94,3 +105,39 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  alert:
+    # Production : un échec ouvre un ticket « Pipeline en échec » (GitHub prévient par e-mail
+    # et sur mobile), ou le complète s'il est déjà ouvert ; le premier passage réussi le ferme.
+    # Pendant la panne, rien n'est publié : le tableau de bord garde les derniers chiffres fiables.
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FAILED: ${{ contains(needs.*.result, 'failure') }}
+    steps:
+      - name: Ouvrir, compléter ou fermer le ticket d'alerte
+        run: |
+          gh label create pipeline-failure --color d73a4a --description "Échec du pipeline quotidien" 2>/dev/null || true
+          open=$(gh issue list --label pipeline-failure --state open --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = "true" ]; then
+            step=$(gh run view "$GITHUB_RUN_ID" --json jobs --jq '[.jobs[].steps[]? | select(.conclusion == "failure") | .name][0] // "inconnue"')
+            body=$(printf '%s\n\n%s\n\n%s\n%s\n' \
+              "Le pipeline du $(date -u +%Y-%m-%d) a échoué à l'étape **${step}**." \
+              "Rien n'a été publié : le tableau de bord garde les derniers chiffres fiables." \
+              "- Journal du passage : $RUN_URL" \
+              "- Ce ticket se fermera tout seul au prochain passage réussi.")
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "$body"
+            else
+              gh issue create --title "Pipeline en échec" --label pipeline-failure --body "$body"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Le pipeline est de nouveau au vert : $RUN_URL"
+          fi
