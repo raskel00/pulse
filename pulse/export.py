@@ -76,27 +76,42 @@ def export(output: Path = OUTPUT) -> Path:
             "currency": contract.currency,
             "last_day": last_day,
             "daily": daily,
-            "by_category": _rows(con, f"""
-                select category, sum(amount) as revenue, count(*) as transactions
-                from gold.fct_transactions
-                where industry = ? and is_completed and {window}
-                group by 1 order by revenue desc
-            """, [industry, last_day]),
-            "by_channel": _rows(con, f"""
-                select channel, count(*) as transactions, avg((not is_completed)::int) as failure_rate
-                from gold.fct_transactions
-                where industry = ? and {window}
-                group by 1 order by transactions desc
-            """, [industry, last_day]),
+            # Détail par jour : le navigateur agrège selon la période choisie (7, 30, 90 jours...).
+            "daily_category": _rows(con, """
+                select transaction_date as day, category, sum(amount) as revenue, count(*) as transactions
+                from gold.fct_transactions where industry = ? and is_completed
+                group by all order by day
+            """, [industry]),
+            "daily_channel": _rows(con, """
+                select transaction_date as day, channel, count(*) as transactions,
+                       count(*) filter (where not is_completed) as failed
+                from gold.fct_transactions where industry = ?
+                group by all order by day
+            """, [industry]),
+            "daily_rating": _rows(con, """
+                select feedback_date as day, rating, count(*) as reviews
+                from gold.fct_feedback where industry = ?
+                group by all order by day
+            """, [industry]),
+            "customers_by_city": _rows(con, """
+                select city, count(*) as customers
+                from gold.dim_customers where industry = ? and is_current
+                group by 1 order by customers desc
+            """, [industry]),
+            "customers_by_segment": _rows(con, """
+                select segment, count(*) as customers, min(valid_from) as first_seen
+                from gold.dim_customers where industry = ? and is_current
+                group by 1 order by first_seen
+            """, [industry]),
             "rating_by_segment": _rows(con, """
                 select customer_segment_at_feedback as segment, avg(rating) as avg_rating, count(*) as reviews
                 from gold.fct_feedback where industry = ?
                 group by 1 order by reviews desc
             """, [industry]),
             "latest_reviews": _rows(con, """
-                select feedback_date, rating, comment
+                select feedback_date, rating, comment, customer_segment_at_feedback as segment
                 from gold.fct_feedback where industry = ? and comment is not null
-                order by submitted_at desc limit 6
+                order by submitted_at desc limit 80
             """, [industry]),
             "quarantine": _rows(con, """
                 select entity, rejection_reason, count(*) as rows, max(batch_date) as last_seen
@@ -113,6 +128,10 @@ def export(output: Path = OUTPUT) -> Path:
                 union all select 'Silver', count(*) from silver.stg_transactions where industry = ?
                 union all select 'Gold', count(*) from gold.fct_transactions where industry = ?
             """, [industry] * 3),
+            "contract": {
+                name: {"file": entity.file, "columns": entity.columns}
+                for name, entity in contract.entities.items()
+            },
         }
 
     output.parent.mkdir(parents=True, exist_ok=True)
