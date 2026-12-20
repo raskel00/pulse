@@ -33,9 +33,10 @@ class DatabricksError(RuntimeError):
 
 class Databricks:
     def __init__(self, host: str, token: str, warehouse_id: str | None = None, opener=urllib.request.urlopen):
-        self.host = host.rstrip("/")
-        if not self.host.startswith("https://"):
-            self.host = "https://" + self.host.removeprefix("http://")
+        # Tolère une adresse copiée depuis le navigateur (avec chemin, ?o=… ou paramètres de connexion).
+        host = host.strip()
+        parsed = urllib.parse.urlparse(host if "://" in host else "https://" + host)
+        self.host = "https://" + parsed.netloc
         self.token = token
         self._open = opener
         self.warehouse_id = warehouse_id or self._find_warehouse()

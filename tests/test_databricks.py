@@ -47,3 +47,9 @@ def test_publish_creates_delta_tables_and_checks_counts(tmp_path):
     assert "/Volumes/workspace/pulse/exports/gold/mart_daily_kpis.parquet" in fake.files
     assert any(s.startswith("CREATE OR REPLACE TABLE `workspace`.`pulse`.`mart_daily_kpis`") for s in fake.statements)
     assert "chiffre d\\'affaires" in next(s for s in fake.statements if "mart_daily_kpis` COMMENT" in s)
+
+
+def test_host_copied_from_browser_is_cleaned():
+    client = Databricks("https://dbc-1.cloud.databricks.com/?o=123&intent=SIGN_UP", "t", warehouse_id="w")
+    assert client.host == "https://dbc-1.cloud.databricks.com"
+    assert Databricks("dbc-2.cloud.databricks.com/", "t", warehouse_id="w").host == "https://dbc-2.cloud.databricks.com"
