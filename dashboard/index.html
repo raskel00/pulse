@@ -48,6 +48,7 @@
   nav.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; background: var(--surface-2); }
   .icon-btn { border: 1px solid var(--border); background: var(--surface); color: var(--ink); width: 36px; height: 36px;
               border-radius: 9px; cursor: pointer; display: grid; place-items: center; flex: none; font-size: 16px; }
+  .lang-btn { font-size: 12.5px; font-weight: 650; letter-spacing: .02em; }
   .gh { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink); text-decoration: none;
         border: 1px solid var(--border); background: var(--surface); padding: 7px 12px; border-radius: 9px; white-space: nowrap; }
   @media (max-width: 760px) { .gh span { display: none; } .topbar .wrap { gap: 10px; } .brand span { display: none; } }
@@ -177,6 +178,7 @@
       <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>Code source</span>
     </a>
+    <button class="icon-btn lang-btn" id="lang" type="button">EN</button>
     <button class="icon-btn" id="theme" type="button" aria-label="Basculer entre thème clair et sombre"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
   </div>
 </div>
@@ -200,8 +202,8 @@
   <main id="app"><p class="skeleton">Chargement…</p></main>
 
   <footer>
-    Données 100 % synthétiques, générées chaque nuit pour la démonstration. Pulse est open source :
-    <a href="https://github.com/raskel00/pulse">github.com/raskel00/pulse</a>. <span id="exported"></span>
+    <span id="footer-text">Données 100 % synthétiques, générées chaque nuit pour la démonstration. Pulse est open source :
+    <a href="https://github.com/raskel00/pulse">github.com/raskel00/pulse</a>.</span> <span id="exported"></span>
   </footer>
 </div>
 
@@ -211,23 +213,38 @@
 // ============================================================ outils
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
-const fmtInt = new Intl.NumberFormat("fr-FR");
-const fmtPct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
-const fmtDay = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
-const fmtLong = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-const fmtDate = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+// Langue : ?lang=en ou fr dans l'adresse, sinon le dernier choix, sinon celle du navigateur.
+const LANG = (() => {
+  const asked = new URLSearchParams(location.search).get("lang");
+  if (asked === "fr" || asked === "en") { localStorage.setItem("pulse-lang", asked); return asked; }
+  return localStorage.getItem("pulse-lang") || (/^fr\b/i.test(navigator.language || "") ? "fr" : "en");
+})();
+const EN = LANG === "en", LOC = EN ? "en-US" : "fr-FR";
+const tr = (fr, en) => (EN ? en : fr);
+// Libellés venus des données (contrats et générateur en français) traduits pour la version anglaise.
+const DATA_EN = { "E-commerce": "E-commerce", "Hôtellerie": "Hospitality", "Livraison": "Delivery", "Qualité produit": "Product quality",
+  "Prix": "Price", "Service client": "Customer service", "note hors échelle": "rating out of range", "montant négatif ou invalide": "negative or invalid amount",
+  "client inconnu": "unknown customer", "Beauté": "Beauty", "Maison": "Home", "Mode": "Fashion", "Électronique": "Electronics", "Épicerie": "Groceries",
+  "Appli mobile": "Mobile app", "Site web": "Website", "Nouveau": "New", "Régulier": "Regular", "Fidèle": "Loyal", "Non renseigné": "Not provided" };
+const L = (v) => (EN && DATA_EN[v]) || v;
+const fmtInt = new Intl.NumberFormat(LOC);
+const fmtPct = new Intl.NumberFormat(LOC, { style: "percent", maximumFractionDigits: 1 });
+const fmtDay = new Intl.DateTimeFormat(LOC, { day: "numeric", month: "short" });
+const fmtLong = new Intl.DateTimeFormat(LOC, { weekday: "long", day: "numeric", month: "long" });
+const fmtDate = new Intl.DateTimeFormat(LOC, { day: "numeric", month: "long", year: "numeric" });
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const sum = (rows, f) => rows.reduce((t, r) => t + (typeof f === "function" ? f(r) : (r[f] || 0)), 0);
-const dec = (v, n = 2) => v.toFixed(n).replace(".", ",");
+const dec = (v, n = 2) => EN ? v.toFixed(n) : v.toFixed(n).replace(".", ",");
 
-const TABS = [["overview", "Vue d'ensemble"], ["customers", "Clients"], ["reviews", "Avis"], ["analyst", "Analyste IA"], ["import", "Vos données"], ["quality", "Qualité"], ["how", "Comment ça marche"]];
-const PERIODS = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
+const TABS = [["overview", tr("Vue d'ensemble", "Overview")], ["customers", tr("Clients", "Customers")], ["reviews", tr("Avis", "Reviews")],
+  ["analyst", tr("Analyste IA", "AI analyst")], ["import", tr("Vos données", "Your data")], ["quality", tr("Qualité", "Quality")], ["how", tr("Comment ça marche", "How it works")]];
+const PERIODS = [[7, tr("7 jours", "7 days")], [30, tr("30 jours", "30 days")], [90, tr("90 jours", "90 days")]];
 const state = { industry: null, tab: "overview", period: 30, stars: "all", theme: "all" };
 let data, analystEval = null;
 const cur = () => data.industries[state.industry];
 
 function money(value, compact = true) {
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: cur().currency,
+  return new Intl.NumberFormat(LOC, { style: "currency", currency: cur().currency,
     notation: compact ? "compact" : "standard", maximumFractionDigits: compact ? 1 : 0 }).format(value);
 }
 function el(name, attrs = {}, parent) {
@@ -321,7 +338,7 @@ function sparkline(rows, value) {
 
 function barChart(container, rows, { label, value, format, tip, maxLabel = 150 }) {
   container.innerHTML = "";
-  if (!rows.length) { container.innerHTML = `<p class="muted">Pas de données sur la période.</p>`; return; }
+  if (!rows.length) { container.innerHTML = `<p class="muted">${tr("Pas de données sur la période.", "No data for this period.")}</p>`; return; }
   const W = Math.max(260, container.clientWidth), band = 32, H = rows.length * band;
   const labelW = Math.min(maxLabel, 14 + Math.max(...rows.map(r => String(label(r)).length)) * 6.4);
   const svg = el("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, height: H, role: "img" }, container);
@@ -345,22 +362,27 @@ function insights() {
   const avg30 = sum(d.daily.slice(-31, -1), "revenue") / 30;
   const out = [];
   const diff = (last.revenue - avg30) / avg30;
-  out.push([diff >= 0 ? "↗" : "↘", `Le chiffre d'affaires du ${fmtDay.format(new Date(last.day))} est <b>${fmtPct.format(Math.abs(diff))} ${diff >= 0 ? "au-dessus" : "en dessous"}</b> de la moyenne des 30 jours précédents.`]);
+  out.push([diff >= 0 ? "↗" : "↘", tr(`Le chiffre d'affaires du ${fmtDay.format(new Date(last.day))} est <b>${fmtPct.format(Math.abs(diff))} ${diff >= 0 ? "au-dessus" : "en dessous"}</b> de la moyenne des 30 jours précédents.`,
+    `Revenue on ${fmtDay.format(new Date(last.day))} is <b>${fmtPct.format(Math.abs(diff))} ${diff >= 0 ? "above" : "below"}</b> the previous 30-day average.`)]);
 
   const cats = aggregate(inWindow(d.daily_category, state.period), "category", ["revenue"]).sort((a, b) => b.revenue - a.revenue);
-  if (cats.length) out.push(["★", `<b>${esc(cats[0].category)}</b> pèse ${fmtPct.format(cats[0].revenue / sum(cats, "revenue"))} du chiffre d'affaires sur ${state.period} jours.`]);
+  if (cats.length) out.push(["★", tr(`<b>${esc(L(cats[0].category))}</b> pèse ${fmtPct.format(cats[0].revenue / sum(cats, "revenue"))} du chiffre d'affaires sur ${state.period} jours.`,
+    `<b>${esc(L(cats[0].category))}</b> makes up ${fmtPct.format(cats[0].revenue / sum(cats, "revenue"))} of revenue over ${state.period} days.`)]);
 
   const chans = aggregate(inWindow(d.daily_channel, state.period), "channel", ["transactions", "failed"])
     .map(c => ({ ...c, rate: c.failed / c.transactions })).sort((a, b) => b.rate - a.rate);
   const overall = sum(chans, "failed") / Math.max(1, sum(chans, "transactions"));
-  if (chans.length > 1) out.push(["!", `Le canal <b>${esc(chans[0].channel)}</b> a le plus d'échecs : ${fmtPct.format(chans[0].rate)}, contre ${fmtPct.format(overall)} en moyenne.`]);
+  if (chans.length > 1) out.push(["!", tr(`Le canal <b>${esc(L(chans[0].channel))}</b> a le plus d'échecs : ${fmtPct.format(chans[0].rate)}, contre ${fmtPct.format(overall)} en moyenne.`,
+    `<b>${esc(L(chans[0].channel))}</b> has the most failures: ${fmtPct.format(chans[0].rate)}, against ${fmtPct.format(overall)} on average.`)]);
 
   const th = aggregate(inWindow(d.daily_theme || [], state.period), "theme", ["negative_reviews"]).sort((a, b) => b.negative_reviews - a.negative_reviews);
   const negTotal = sum(th, "negative_reviews");
-  if (negTotal) out.push(["✎", `D'après l'IA, <b>${esc(th[0].theme)}</b> concentre ${fmtPct.format(th[0].negative_reviews / negTotal)} des avis négatifs.`]);
+  if (negTotal) out.push(["✎", tr(`D'après l'IA, <b>${esc(L(th[0].theme))}</b> concentre ${fmtPct.format(th[0].negative_reviews / negTotal)} des avis négatifs.`,
+    `According to the AI, <b>${esc(L(th[0].theme))}</b> accounts for ${fmtPct.format(th[0].negative_reviews / negTotal)} of negative reviews.`)]);
 
   const r1 = avgRating(now), r0 = avgRating(before);
-  if (before.length) out.push(["☆", `Note moyenne des avis : <b>${dec(r1)} / 5</b>, ${Math.abs(r1 - r0) < 0.005 ? "stable" : (r1 > r0 ? "en hausse" : "en baisse") + " de " + dec(Math.abs(r1 - r0))} par rapport à la période précédente.`]);
+  if (before.length) out.push(["☆", tr(`Note moyenne des avis : <b>${dec(r1)} / 5</b>, ${Math.abs(r1 - r0) < 0.005 ? "stable" : (r1 > r0 ? "en hausse" : "en baisse") + " de " + dec(Math.abs(r1 - r0))} par rapport à la période précédente.`,
+    `Average review score: <b>${dec(r1)} / 5</b>, ${Math.abs(r1 - r0) < 0.005 ? "flat" : (r1 > r0 ? "up" : "down") + " " + dec(Math.abs(r1 - r0))} on the previous period.`)]);
 
   $("insights").innerHTML = out.slice(0, 4).map(([icon, text]) => `<li><span class="dot" aria-hidden="true">${icon}</span><span>${text}</span></li>`).join("");
 }
@@ -371,7 +393,7 @@ function tile({ label, help, now, before, fmt, upGood = true, spark }) {
   if (before) {
     const change = (now - before) / Math.abs(before);
     const good = (change >= 0) === upGood;
-    delta = `<span class="${good ? "up" : "down"}">${change >= 0 ? "▲" : "▼"} ${fmtPct.format(Math.abs(change))}</span> vs période précédente`;
+    delta = `<span class="${good ? "up" : "down"}">${change >= 0 ? "▲" : "▼"} ${fmtPct.format(Math.abs(change))}</span> ${tr("vs période précédente", "vs previous period")}`;
   }
   return `<div class="card tile"><div class="label">${label}<i class="info" tabindex="0" aria-label="${esc(help)}" data-tip="${esc(help)}">i</i></div>
     <div class="value">${fmt(now)}</div><div class="delta">${delta}</div>${spark || ""}</div>`;
@@ -382,32 +404,32 @@ function pageOverview() {
   const aov = rows => sum(rows, "revenue") / Math.max(1, sum(rows, "completed_transactions"));
   $("app").innerHTML = `
     <section class="tiles">
-      ${tile({ label: "Chiffre d'affaires", help: "Somme des transactions réussies sur la période.", now: sum(now, "revenue"), before: sum(before, "revenue"), fmt: v => money(v), spark: sparkline(now, r => r.revenue) })}
-      ${tile({ label: "Transactions", help: "Nombre de commandes ou de réservations, réussies ou non.", now: sum(now, "transactions"), before: sum(before, "transactions"), fmt: v => fmtInt.format(v), spark: sparkline(now, r => r.transactions) })}
-      ${tile({ label: "Panier moyen", help: "Chiffre d'affaires divisé par le nombre de transactions réussies.", now: aov(now), before: aov(before), fmt: v => money(v), spark: sparkline(now, r => r.average_order_value || 0) })}
-      ${tile({ label: "Note moyenne", help: "Moyenne des notes laissées par les clients, sur 5.", now: avgRating(now), before: avgRating(before), fmt: v => dec(v) + " / 5", spark: sparkline(now, r => r.avg_rating || 0) })}
-      ${tile({ label: "Taux d'échec", help: "Part des transactions annulées, retournées ou non honorées. Plus il est bas, mieux c'est.", now: failRate(now), before: failRate(before), fmt: v => fmtPct.format(v), upGood: false, spark: sparkline(now, r => r.failure_rate || 0) })}
+      ${tile({ label: tr("Chiffre d'affaires", "Revenue"), help: tr("Somme des transactions réussies sur la période.", "Sum of successful transactions over the period."), now: sum(now, "revenue"), before: sum(before, "revenue"), fmt: v => money(v), spark: sparkline(now, r => r.revenue) })}
+      ${tile({ label: "Transactions", help: tr("Nombre de commandes ou de réservations, réussies ou non.", "Number of orders or bookings, successful or not."), now: sum(now, "transactions"), before: sum(before, "transactions"), fmt: v => fmtInt.format(v), spark: sparkline(now, r => r.transactions) })}
+      ${tile({ label: tr("Panier moyen", "Average order value"), help: tr("Chiffre d'affaires divisé par le nombre de transactions réussies.", "Revenue divided by the number of successful transactions."), now: aov(now), before: aov(before), fmt: v => money(v), spark: sparkline(now, r => r.average_order_value || 0) })}
+      ${tile({ label: tr("Note moyenne", "Average rating"), help: tr("Moyenne des notes laissées par les clients, sur 5.", "Average customer rating, out of 5."), now: avgRating(now), before: avgRating(before), fmt: v => dec(v) + " / 5", spark: sparkline(now, r => r.avg_rating || 0) })}
+      ${tile({ label: tr("Taux d'échec", "Failure rate"), help: tr("Part des transactions annulées, retournées ou non honorées. Plus il est bas, mieux c'est.", "Share of cancelled, returned or no-show transactions. Lower is better."), now: failRate(now), before: failRate(before), fmt: v => fmtPct.format(v), upGood: false, spark: sparkline(now, r => r.failure_rate || 0) })}
     </section>
     <section class="row r-2-1">
-      <div class="card"><div class="card-head"><div><h3>Chiffre d'affaires par jour</h3><p class="note">Transactions réussies, ${state.period} derniers jours</p></div>
-        <button class="link-btn" id="csv" type="button">Télécharger (CSV)</button></div><div id="c-revenue"></div></div>
-      <div class="card"><h3>Par catégorie</h3><p class="note">Part du chiffre d'affaires sur la période</p><div id="c-category"></div></div>
+      <div class="card"><div class="card-head"><div><h3>${tr("Chiffre d'affaires par jour", "Daily revenue")}</h3><p class="note">${tr(`Transactions réussies, ${state.period} derniers jours`, `Successful transactions, last ${state.period} days`)}</p></div>
+        <button class="link-btn" id="csv" type="button">${tr("Télécharger (CSV)", "Download (CSV)")}</button></div><div id="c-revenue"></div></div>
+      <div class="card"><h3>${tr("Par catégorie", "By category")}</h3><p class="note">${tr("Part du chiffre d'affaires sur la période", "Share of revenue over the period")}</p><div id="c-category"></div></div>
     </section>
     <section class="row r-1-1">
-      <div class="card"><h3>Transactions par canal</h3><p class="note">Survolez une barre pour voir son taux d'échec</p><div id="c-channel"></div></div>
-      <div class="card"><h3>Nouveaux clients par jour</h3><p class="note">Inscriptions sur la période</p><div id="c-new"></div></div>
+      <div class="card"><h3>${tr("Transactions par canal", "Transactions by channel")}</h3><p class="note">${tr("Survolez une barre pour voir son taux d'échec", "Hover a bar to see its failure rate")}</p><div id="c-channel"></div></div>
+      <div class="card"><h3>${tr("Nouveaux clients par jour", "New customers per day")}</h3><p class="note">${tr("Inscriptions sur la période", "Sign-ups over the period")}</p><div id="c-new"></div></div>
     </section>`;
   lineChart($("c-revenue"), now, { value: r => r.revenue, format: v => money(v),
     tipLabel: r => `${money(r.revenue, false)}<br>${fmtInt.format(r.transactions)} transactions` });
   const cats = aggregate(inWindow(d.daily_category, state.period), "category", ["revenue", "transactions"]).sort((a, b) => b.revenue - a.revenue);
   const total = sum(cats, "revenue");
-  barChart($("c-category"), cats, { label: r => r.category, value: r => r.revenue, format: v => fmtPct.format(v / total),
-    tip: r => `<b>${esc(r.category)}</b>${money(r.revenue, false)} · ${fmtInt.format(r.transactions)} transactions` });
+  barChart($("c-category"), cats, { label: r => L(r.category), value: r => r.revenue, format: v => fmtPct.format(v / total),
+    tip: r => `<b>${esc(L(r.category))}</b>${money(r.revenue, false)} · ${fmtInt.format(r.transactions)} transactions` });
   const chans = aggregate(inWindow(d.daily_channel, state.period), "channel", ["transactions", "failed"]).sort((a, b) => b.transactions - a.transactions);
-  barChart($("c-channel"), chans, { label: r => r.channel, value: r => r.transactions, format: v => fmtInt.format(v),
-    tip: r => `<b>${esc(r.channel)}</b>${fmtInt.format(r.transactions)} transactions · ${fmtPct.format(r.failed / r.transactions)} d'échec` });
+  barChart($("c-channel"), chans, { label: r => L(r.channel), value: r => r.transactions, format: v => fmtInt.format(v),
+    tip: r => `<b>${esc(L(r.channel))}</b>${fmtInt.format(r.transactions)} transactions · ${fmtPct.format(r.failed / r.transactions)} ${tr("d'échec", "failed")}` });
   lineChart($("c-new"), now, { value: r => r.new_customers, format: v => fmtInt.format(Math.round(v)), height: 200,
-    tipLabel: r => `${fmtInt.format(r.new_customers)} nouveaux clients` });
+    tipLabel: r => `${fmtInt.format(r.new_customers)} ${tr("nouveaux clients", "new customers")}` });
   $("csv").onclick = () => downloadCsv(now);
 }
 
@@ -416,22 +438,22 @@ function pageCustomers() {
   const totalCustomers = sum(d.customers_by_segment, "customers");
   $("app").innerHTML = `
     <section class="tiles four">
-      ${tile({ label: "Clients au total", help: "Nombre de clients connus aujourd'hui.", now: totalCustomers, fmt: v => fmtInt.format(v) })}
-      ${tile({ label: "Nouveaux clients", help: "Inscriptions sur la période choisie.", now: sum(now, "new_customers"), before: sum(before, "new_customers"), fmt: v => fmtInt.format(v), spark: sparkline(now, r => r.new_customers) })}
-      ${tile({ label: "Clients actifs par jour", help: "Nombre moyen de clients différents ayant fait une transaction chaque jour.", now: sum(now, "active_customers") / now.length, before: before.length ? sum(before, "active_customers") / before.length : 0, fmt: v => fmtInt.format(Math.round(v)), spark: sparkline(now, r => r.active_customers) })}
-      ${tile({ label: "Montées en gamme", help: "Changements de segment des clients, gardés dans l'historique (SCD2) depuis le début.", now: d.scd2.changes, fmt: v => fmtInt.format(v) })}
+      ${tile({ label: tr("Clients au total", "Total customers"), help: tr("Nombre de clients connus aujourd'hui.", "Number of customers known today."), now: totalCustomers, fmt: v => fmtInt.format(v) })}
+      ${tile({ label: tr("Nouveaux clients", "New customers"), help: tr("Inscriptions sur la période choisie.", "Sign-ups over the selected period."), now: sum(now, "new_customers"), before: sum(before, "new_customers"), fmt: v => fmtInt.format(v), spark: sparkline(now, r => r.new_customers) })}
+      ${tile({ label: tr("Clients actifs par jour", "Daily active customers"), help: tr("Nombre moyen de clients différents ayant fait une transaction chaque jour.", "Average number of distinct customers transacting each day."), now: sum(now, "active_customers") / now.length, before: before.length ? sum(before, "active_customers") / before.length : 0, fmt: v => fmtInt.format(Math.round(v)), spark: sparkline(now, r => r.active_customers) })}
+      ${tile({ label: tr("Montées en gamme", "Segment changes"), help: tr("Changements de segment des clients, gardés dans l'historique (SCD2) depuis le début.", "Customer segment changes, kept in history (SCD2) since the start."), now: d.scd2.changes, fmt: v => fmtInt.format(v) })}
     </section>
     <section class="row r-3">
-      <div class="card"><h3>Clients par segment</h3><p class="note">Segment actuel de chaque client</p><div id="c-seg"></div></div>
-      <div class="card"><h3>Clients par ville</h3><p class="note">Répartition actuelle</p><div id="c-city"></div></div>
-      <div class="card"><h3>Satisfaction par segment</h3><p class="note">Note moyenne selon le segment du client au moment de son avis</p><div id="c-sat"></div></div>
+      <div class="card"><h3>${tr("Clients par segment", "Customers by segment")}</h3><p class="note">${tr("Segment actuel de chaque client", "Current segment of each customer")}</p><div id="c-seg"></div></div>
+      <div class="card"><h3>${tr("Clients par ville", "Customers by city")}</h3><p class="note">${tr("Répartition actuelle", "Current split")}</p><div id="c-city"></div></div>
+      <div class="card"><h3>${tr("Satisfaction par segment", "Satisfaction by segment")}</h3><p class="note">${tr("Note moyenne selon le segment du client au moment de son avis", "Average rating by the customer's segment at the time of the review")}</p><div id="c-sat"></div></div>
     </section>`;
-  barChart($("c-seg"), d.customers_by_segment, { label: r => r.segment, value: r => r.customers, format: v => fmtPct.format(v / totalCustomers),
-    tip: r => `<b>${esc(r.segment)}</b>${fmtInt.format(r.customers)} clients` });
+  barChart($("c-seg"), d.customers_by_segment, { label: r => L(r.segment), value: r => r.customers, format: v => fmtPct.format(v / totalCustomers),
+    tip: r => `<b>${esc(L(r.segment))}</b>${fmtInt.format(r.customers)} ${tr("clients", "customers")}` });
   barChart($("c-city"), d.customers_by_city, { label: r => r.city, value: r => r.customers, format: v => fmtInt.format(v),
-    tip: r => `<b>${esc(r.city)}</b>${fmtInt.format(r.customers)} clients` });
-  barChart($("c-sat"), d.rating_by_segment, { label: r => r.segment, value: r => r.avg_rating, format: v => dec(v),
-    tip: r => `<b>${esc(r.segment)}</b>Note moyenne ${dec(r.avg_rating)} sur ${fmtInt.format(r.reviews)} avis` });
+    tip: r => `<b>${esc(r.city)}</b>${fmtInt.format(r.customers)} ${tr("clients", "customers")}` });
+  barChart($("c-sat"), d.rating_by_segment, { label: r => L(r.segment), value: r => r.avg_rating, format: v => dec(v),
+    tip: r => `<b>${esc(L(r.segment))}</b>${tr(`Note moyenne ${dec(r.avg_rating)} sur ${fmtInt.format(r.reviews)} avis`, `Average rating ${dec(r.avg_rating)} from ${fmtInt.format(r.reviews)} reviews`)}` });
 }
 
 function pageReviews() {
@@ -445,61 +467,61 @@ function pageReviews() {
   const rolling = now.map((r, j) => ({ ...r, rolling: avgRating(all.slice(Math.max(0, offset + j - 6), offset + j + 1)) }));
   $("app").innerHTML = `
     <section class="tiles four">
-      ${tile({ label: "Avis reçus", help: "Nombre d'avis clients sur la période.", now: sum(now, "reviews"), before: sum(before, "reviews"), fmt: v => fmtInt.format(v), spark: sparkline(now, r => r.reviews) })}
-      ${tile({ label: "Note moyenne", help: "Moyenne des notes, sur 5.", now: avgRating(now), before: avgRating(before), fmt: v => dec(v) + " / 5" })}
-      ${tile({ label: "Avis positifs", help: "Part des avis notés 4 ou 5 étoiles.", now: share(r => r.rating >= 4), fmt: v => fmtPct.format(v) })}
-      ${tile({ label: "Avis négatifs", help: "Part des avis notés 1 ou 2 étoiles.", now: share(r => r.rating <= 2), fmt: v => fmtPct.format(v) })}
+      ${tile({ label: tr("Avis reçus", "Reviews received"), help: tr("Nombre d'avis clients sur la période.", "Number of customer reviews over the period."), now: sum(now, "reviews"), before: sum(before, "reviews"), fmt: v => fmtInt.format(v), spark: sparkline(now, r => r.reviews) })}
+      ${tile({ label: tr("Note moyenne", "Average rating"), help: tr("Moyenne des notes, sur 5.", "Average rating, out of 5."), now: avgRating(now), before: avgRating(before), fmt: v => dec(v) + " / 5" })}
+      ${tile({ label: tr("Avis positifs", "Positive reviews"), help: tr("Part des avis notés 4 ou 5 étoiles.", "Share of 4 or 5-star reviews."), now: share(r => r.rating >= 4), fmt: v => fmtPct.format(v) })}
+      ${tile({ label: tr("Avis négatifs", "Negative reviews"), help: tr("Part des avis notés 1 ou 2 étoiles.", "Share of 1 or 2-star reviews."), now: share(r => r.rating <= 2), fmt: v => fmtPct.format(v) })}
     </section>
     <section class="row r-2-1">
-      <div class="card"><h3>Note moyenne dans le temps</h3><p class="note">Moyenne glissante sur 7 jours</p><div id="c-roll"></div></div>
-      <div class="card"><h3>Répartition des notes</h3><p class="note">${fmtInt.format(totalReviews)} avis sur ${state.period} jours</p><div id="c-dist"></div></div>
+      <div class="card"><h3>${tr("Note moyenne dans le temps", "Average rating over time")}</h3><p class="note">${tr("Moyenne glissante sur 7 jours", "7-day rolling average")}</p><div id="c-roll"></div></div>
+      <div class="card"><h3>${tr("Répartition des notes", "Rating distribution")}</h3><p class="note">${tr(`${fmtInt.format(totalReviews)} avis sur ${state.period} jours`, `${fmtInt.format(totalReviews)} reviews over ${state.period} days`)}</p><div id="c-dist"></div></div>
     </section>
     <section class="row r-2-1">
-      <div class="card"><h3>Ce qui fâche les clients <span class="ai-badge">IA</span></h3>
-        <p class="note">Part d'avis négatifs par thème, sur ${state.period} jours. Thème et sentiment sont lus dans le texte de l'avis par l'IA.</p>
+      <div class="card"><h3>${tr("Ce qui fâche les clients", "What upsets customers")} <span class="ai-badge">${tr("IA", "AI")}</span></h3>
+        <p class="note">${tr(`Part d'avis négatifs par thème, sur ${state.period} jours. Thème et sentiment sont lus dans le texte de l'avis par l'IA.`, `Share of negative reviews by theme, over ${state.period} days. The AI reads theme and sentiment from the review text.`)}</p>
         <div id="c-themes"></div></div>
       <div class="card" id="ai-eval"></div>
     </section>
     <section class="card">
-      <h3>Ce que disent les clients</h3><p class="note">Derniers avis reçus, classés automatiquement</p>
+      <h3>${tr("Ce que disent les clients", "What customers say")}</h3><p class="note">${tr("Derniers avis reçus, classés automatiquement", "Latest reviews, classified automatically")}</p>
       <div class="chips" id="sent-filter"></div>
       <div class="chips" id="theme-filter"></div>
       <ul class="reviews" id="review-list"></ul>
     </section>`;
   lineChart($("c-roll"), rolling, { value: r => r.rolling, format: v => dec(v, 1), area: false, height: 220, domain: [1, 5],
-    tipLabel: r => `Moyenne sur 7 jours : ${dec(r.rolling)} / 5<br>Ce jour-là : ${r.avg_rating ? dec(r.avg_rating) : "–"} (${r.reviews} avis)` });
-  barChart($("c-dist"), dist, { label: r => `${r.rating} étoile${r.rating > 1 ? "s" : ""}`, value: r => r.reviews, format: v => fmtPct.format(v / Math.max(1, totalReviews)),
-    tip: r => `<b>${r.rating} étoile${r.rating > 1 ? "s" : ""}</b>${fmtInt.format(r.reviews)} avis` });
+    tipLabel: r => tr(`Moyenne sur 7 jours : ${dec(r.rolling)} / 5<br>Ce jour-là : ${r.avg_rating ? dec(r.avg_rating) : "–"} (${r.reviews} avis)`, `7-day average: ${dec(r.rolling)} / 5<br>That day: ${r.avg_rating ? dec(r.avg_rating) : "–"} (${r.reviews} reviews)`) });
+  barChart($("c-dist"), dist, { label: r => `${r.rating} ${tr("étoile", "star")}${r.rating > 1 ? "s" : ""}`, value: r => r.reviews, format: v => fmtPct.format(v / Math.max(1, totalReviews)),
+    tip: r => `<b>${r.rating} ${tr("étoile", "star")}${r.rating > 1 ? "s" : ""}</b>${fmtInt.format(r.reviews)} ${tr("avis", "reviews")}` });
   const themes = aggregate(inWindow(d.daily_theme, state.period), "theme", ["reviews", "positive_reviews", "negative_reviews"])
     .map(t => ({ ...t, neg: t.negative_reviews / t.reviews })).sort((a, b) => b.neg - a.neg);
-  barChart($("c-themes"), themes, { label: r => r.theme, value: r => r.neg, format: v => fmtPct.format(v),
-    tip: r => `<b>${esc(r.theme)}</b>${fmtInt.format(r.reviews)} avis · ${fmtInt.format(r.negative_reviews)} négatifs · ${fmtInt.format(r.positive_reviews)} positifs` });
+  barChart($("c-themes"), themes, { label: r => L(r.theme), value: r => r.neg, format: v => fmtPct.format(v),
+    tip: r => `<b>${esc(L(r.theme))}</b>${tr(`${fmtInt.format(r.reviews)} avis · ${fmtInt.format(r.negative_reviews)} négatifs · ${fmtInt.format(r.positive_reviews)} positifs`, `${fmtInt.format(r.reviews)} reviews · ${fmtInt.format(r.negative_reviews)} negative · ${fmtInt.format(r.positive_reviews)} positive`)}` });
   const ev = d.ai_evaluation;
-  $("ai-eval").innerHTML = ev ? `<h3>Précision de l'IA, mesurée</h3>
-      <p class="note">Comparée aux vraies étiquettes de ${fmtInt.format(ev.reviews)} avis</p>
-      <div class="metrics"><div><div class="big-metric">${fmtPct.format(ev.theme_accuracy)}</div><div class="muted">thème correct</div></div>
-        <div><div class="big-metric">${fmtPct.format(ev.sentiment_accuracy)}</div><div class="muted">sentiment correct</div></div></div>
-      <table><thead><tr><th>Thème</th><th class="num">Bien reconnu</th></tr></thead><tbody>
-        ${ev.per_theme.map(t => `<tr><td>${esc(t.theme)}</td><td class="num">${fmtPct.format(t.recall)}</td></tr>`).join("")}</tbody></table>
-      <p class="note" style="margin-top:10px">Modèle multilingue gratuit, exécuté dans le pipeline : aucun avis n'est envoyé à un service externe. Le pipeline s'arrête si la précision passe sous 80 %.</p>`
-    : `<h3>Précision de l'IA</h3><p class="note">Pas encore mesurée.</p>`;
+  $("ai-eval").innerHTML = ev ? `<h3>${tr("Précision de l'IA, mesurée", "Measured AI accuracy")}</h3>
+      <p class="note">${tr(`Comparée aux vraies étiquettes de ${fmtInt.format(ev.reviews)} avis`, `Checked against the true labels of ${fmtInt.format(ev.reviews)} reviews`)}</p>
+      <div class="metrics"><div><div class="big-metric">${fmtPct.format(ev.theme_accuracy)}</div><div class="muted">${tr("thème correct", "correct theme")}</div></div>
+        <div><div class="big-metric">${fmtPct.format(ev.sentiment_accuracy)}</div><div class="muted">${tr("sentiment correct", "correct sentiment")}</div></div></div>
+      <table><thead><tr><th>${tr("Thème", "Theme")}</th><th class="num">${tr("Bien reconnu", "Recall")}</th></tr></thead><tbody>
+        ${ev.per_theme.map(t => `<tr><td>${esc(L(t.theme))}</td><td class="num">${fmtPct.format(t.recall)}</td></tr>`).join("")}</tbody></table>
+      <p class="note" style="margin-top:10px">${tr("Modèle multilingue gratuit, exécuté dans le pipeline : aucun avis n'est envoyé à un service externe. Le pipeline s'arrête si la précision passe sous 80 %.", "Free multilingual model running inside the pipeline: no review is sent to an outside service. The pipeline stops if accuracy drops below 80%.")}</p>`
+    : `<h3>${tr("Précision de l'IA", "AI accuracy")}</h3><p class="note">${tr("Pas encore mesurée.", "Not measured yet.")}</p>`;
 
-  const SENT = { positive: ["Positif", "var(--good)"], neutral: ["Neutre", "var(--axis)"], negative: ["Négatif", "var(--critical)"] };
-  const sentFilters = [["all", "Tous"], ["positive", "Positifs"], ["neutral", "Neutres"], ["negative", "Négatifs"]];
+  const SENT = { positive: [tr("Positif", "Positive"), "var(--good)"], neutral: [tr("Neutre", "Neutral"), "var(--axis)"], negative: [tr("Négatif", "Negative"), "var(--critical)"] };
+  const sentFilters = [["all", tr("Tous", "All")], ["positive", tr("Positifs", "Positive")], ["neutral", tr("Neutres", "Neutral")], ["negative", tr("Négatifs", "Negative")]];
   $("sent-filter").innerHTML = sentFilters.map(([k, l]) => `<button class="chip" type="button" data-k="${k}" aria-pressed="${state.stars === k}">${l}</button>`).join("");
   $("sent-filter").onclick = (e) => { if (e.target.dataset.k) { state.stars = e.target.dataset.k; pageReviews(); } };
   const themeNames = ["all", ...d.themes];
-  $("theme-filter").innerHTML = themeNames.map(t => `<button class="chip" type="button" data-t="${esc(t)}" aria-pressed="${(state.theme || "all") === t}">${t === "all" ? "Tous les thèmes" : esc(t)}</button>`).join("");
+  $("theme-filter").innerHTML = themeNames.map(t => `<button class="chip" type="button" data-t="${esc(t)}" aria-pressed="${(state.theme || "all") === t}">${t === "all" ? tr("Tous les thèmes", "All themes") : esc(L(t))}</button>`).join("");
   $("theme-filter").onclick = (e) => { if (e.target.dataset.t) { state.theme = e.target.dataset.t; pageReviews(); } };
   const list = d.latest_reviews
     .filter(r => state.stars === "all" || r.sentiment === state.stars)
     .filter(r => !state.theme || state.theme === "all" || r.theme === state.theme).slice(0, 30);
   $("review-list").innerHTML = list.length ? list.map(r => `<li>${esc(r.comment)}
-    <div class="meta"><span class="stars" aria-label="${r.rating} sur 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
+    <div class="meta"><span class="stars" aria-label="${r.rating} ${tr("sur", "out of")} 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</span>
     · ${fmtDate.format(new Date(r.feedback_date))}
-    ${r.theme ? `<span class="tag">${esc(r.theme)}</span>` : ""}
+    ${r.theme ? `<span class="tag">${esc(L(r.theme))}</span>` : ""}
     ${r.sentiment ? `<span class="tag"><span class="s" style="background:${SENT[r.sentiment][1]}"></span>${SENT[r.sentiment][0]}</span>` : ""}</div></li>`).join("")
-    : `<li class="muted">Aucun avis de ce type récemment.</li>`;
+    : `<li class="muted">${tr("Aucun avis de ce type récemment.", "No recent reviews of this kind.")}</li>`;
 }
 
 function pageQuality() {
@@ -511,34 +533,35 @@ function pageQuality() {
   $("app").innerHTML = `
     <section class="row r-1-1">
       <div class="card">
-        <h3>État du pipeline</h3><p class="note">Dernier passage : ${ran ? fmtDate.format(ran) + " à " + ran.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "inconnu"}</p>
+        <h3>${tr("État du pipeline", "Pipeline status")}</h3><p class="note">${tr("Dernier passage : ", "Last run: ")}${ran ? fmtDate.format(ran) + tr(" à ", " at ") + ran.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : tr("inconnu", "unknown")}</p>
         <div class="status"><i style="background:${ok ? "var(--good)" : "var(--critical)"}">${ok ? "✓" : "!"}</i>
-          ${ok ? `${q.tests_passed} contrôles sur ${q.tests_total} réussis` : `${(q.tests_failed || []).length} contrôle(s) en échec`}</div>
-        <div class="flow" aria-label="Lignes de transactions à chaque étape">
-          <div class="step">Reçues (Bronze)<b>${fmtInt.format(layers.Bronze || 0)}</b></div><span class="arrow">→</span>
-          <div class="step">Validées (Silver)<b>${fmtInt.format(layers.Silver || 0)}</b></div><span class="arrow">→</span>
-          <div class="step">Publiées (Gold)<b>${fmtInt.format(layers.Gold || 0)}</b></div>
+          ${ok ? tr(`${q.tests_passed} contrôles sur ${q.tests_total} réussis`, `${q.tests_passed} of ${q.tests_total} checks passed`) : tr(`${(q.tests_failed || []).length} contrôle(s) en échec`, `${(q.tests_failed || []).length} check(s) failing`)}</div>
+        <div class="flow" aria-label="${tr("Lignes de transactions à chaque étape", "Transaction rows at each stage")}">
+          <div class="step">${tr("Reçues", "Received")} (Bronze)<b>${fmtInt.format(layers.Bronze || 0)}</b></div><span class="arrow">→</span>
+          <div class="step">${tr("Validées", "Validated")} (Silver)<b>${fmtInt.format(layers.Silver || 0)}</b></div><span class="arrow">→</span>
+          <div class="step">${tr("Publiées", "Published")} (Gold)<b>${fmtInt.format(layers.Gold || 0)}</b></div>
         </div>
-        <p class="note">${fmtInt.format(lost)} lignes écartées entre la réception et la validation : doublons supprimés et lignes mises en quarantaine.</p>
+        <p class="note">${tr(`${fmtInt.format(lost)} lignes écartées entre la réception et la validation : doublons supprimés et lignes mises en quarantaine.`, `${fmtInt.format(lost)} rows set aside between receipt and validation: duplicates removed and rows quarantined.`)}</p>
       </div>
       <div class="card">
-        <h3>Lignes mises en quarantaine</h3><p class="note">Elles ne faussent pas les chiffres et restent consultables avec leur raison</p>
-        <table><thead><tr><th>Raison</th><th>Données</th><th class="num">Lignes</th><th class="num">Dernière fois</th></tr></thead><tbody>
-        ${d.quarantine.length ? d.quarantine.map(r => `<tr><td>${esc(r.rejection_reason)}</td><td class="muted">${r.entity === "feedback" ? "Avis" : "Transactions"}</td>
-          <td class="num">${r.rows}</td><td class="num">${fmtDay.format(new Date(r.last_seen))}</td></tr>`).join("") : `<tr><td colspan="4">Aucune ligne rejetée</td></tr>`}
+        <h3>${tr("Lignes mises en quarantaine", "Quarantined rows")}</h3><p class="note">${tr("Elles ne faussent pas les chiffres et restent consultables avec leur raison", "They don't skew the numbers and stay available with their reason")}</p>
+        <table><thead><tr><th>${tr("Raison", "Reason")}</th><th>${tr("Données", "Data")}</th><th class="num">${tr("Lignes", "Rows")}</th><th class="num">${tr("Dernière fois", "Last seen")}</th></tr></thead><tbody>
+        ${d.quarantine.length ? d.quarantine.map(r => `<tr><td>${esc(L(r.rejection_reason))}</td><td class="muted">${r.entity === "feedback" ? tr("Avis", "Reviews") : "Transactions"}</td>
+          <td class="num">${r.rows}</td><td class="num">${fmtDay.format(new Date(r.last_seen))}</td></tr>`).join("") : `<tr><td colspan="4">${tr("Aucune ligne rejetée", "No rejected rows")}</td></tr>`}
         </tbody></table>
-        <p class="note" style="margin-top:10px">Un jour sur sept, des erreurs sont injectées volontairement dans les données de démonstration pour prouver que les contrôles les arrêtent.</p>
+        <p class="note" style="margin-top:10px">${tr("Un jour sur sept, des erreurs sont injectées volontairement dans les données de démonstration pour prouver que les contrôles les arrêtent.", "One day in seven, errors are injected on purpose into the demo data to prove the checks catch them.")}</p>
       </div>
     </section>
     <section class="card">
-      <h3>Les contrôles appliqués chaque nuit</h3><p class="note">Si un contrôle bloquant échoue, rien n'est publié : le tableau garde les derniers chiffres fiables.</p>
-      <table><thead><tr><th>Contrôle</th><th>Ce qu'il garantit</th></tr></thead><tbody>
-        <tr><td>Contrat de données</td><td>Chaque fichier reçu a les colonnes prévues, sinon il est refusé à l'entrée.</td></tr>
-        <tr><td>Dédoublonnage</td><td>Une transaction envoyée deux fois n'est comptée qu'une fois.</td></tr>
-        <tr><td>Règles métier</td><td>Montant positif, quantité valide, note entre 1 et 5, client et produit connus.</td></tr>
-        <tr><td>Unicité et présence</td><td>Chaque identifiant est présent et unique, à chaque étape.</td></tr>
-        <tr><td>Historique (SCD2)</td><td>Les changements de segment ou de prix sont gardés avec leurs dates, sans écraser le passé.</td></tr>
-        <tr><td>Fraîcheur</td><td>Une alerte se déclenche si aucune donnée n'est arrivée depuis 36 heures.</td></tr>
+      <h3>${tr("Les contrôles appliqués chaque nuit", "Checks applied every night")}</h3><p class="note">${tr("Si un contrôle bloquant échoue, rien n'est publié : le tableau garde les derniers chiffres fiables.", "If a blocking check fails, nothing is published: the dashboard keeps the last reliable numbers.")}</p>
+      <table><thead><tr><th>${tr("Contrôle", "Check")}</th><th>${tr("Ce qu'il garantit", "What it guarantees")}</th></tr></thead><tbody>
+        ${[[tr("Contrat de données", "Data contract"), tr("Chaque fichier reçu a les colonnes prévues, sinon il est refusé à l'entrée.", "Every incoming file has the expected columns, or it is rejected at the door.")],
+           [tr("Dédoublonnage", "Deduplication"), tr("Une transaction envoyée deux fois n'est comptée qu'une fois.", "A transaction sent twice is counted once.")],
+           [tr("Règles métier", "Business rules"), tr("Montant positif, quantité valide, note entre 1 et 5, client et produit connus.", "Positive amount, valid quantity, rating between 1 and 5, known customer and product.")],
+           [tr("Unicité et présence", "Uniqueness and presence"), tr("Chaque identifiant est présent et unique, à chaque étape.", "Every id is present and unique, at every stage.")],
+           [tr("Historique (SCD2)", "History (SCD2)"), tr("Les changements de segment ou de prix sont gardés avec leurs dates, sans écraser le passé.", "Segment and price changes are kept with their dates, without overwriting the past.")],
+           [tr("Fraîcheur", "Freshness"), tr("Une alerte se déclenche si aucune donnée n'est arrivée depuis 36 heures.", "An alert fires if no data has arrived for 36 hours.")]]
+          .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}
       </tbody></table>
     </section>`;
 }
@@ -546,62 +569,63 @@ function pageQuality() {
 function pageHow() {
   const ind = data.industries, names = Object.keys(ind);
   const fields = Object.keys(ind[names[0]].contract.transactions.columns);
+  const stages = [
+    [tr("Réception", "Intake"), tr("Les exports du jour arrivent tels quels : caisse, site, logiciel de réservation…", "The day's exports arrive as they are: till, website, booking software…"), "CSV · Python"],
+    [tr("Contrat", "Contract"), tr("Un fichier YAML relie leurs colonnes au modèle commun et refuse tout fichier non conforme.", "A YAML file maps their columns to the common model and rejects any non-compliant file."), "YAML · dlt"],
+    [tr("Nettoyage", "Cleaning"), tr("Typage, doublons supprimés, lignes suspectes mises en quarantaine.", "Typing, duplicates removed, suspicious rows quarantined."), "DuckDB · dbt"],
+    [tr("IA et modélisation", "AI and modelling"), tr("Une IA lit chaque avis (thème, sentiment). Faits incrémentaux, historique SCD2, indicateurs.", "An AI reads every review (theme, sentiment). Incremental facts, SCD2 history, KPIs."), "fastembed · dbt · 31 tests"],
+    [tr("Publication", "Publishing"), tr("Le tableau de bord est reconstruit et publié chaque nuit à 5 h 30.", "The dashboard is rebuilt and published every night at 5:30 am (Lagos time)."), "GitHub Actions · Pages"],
+  ];
   $("app").innerHTML = `
     <section class="card" style="margin-bottom:12px">
-      <h3>Comment fonctionne Pulse</h3>
-      <p class="note">Chaque nuit, sans intervention, les exports de l'entreprise deviennent ce tableau de bord.</p>
-      <div class="how">
-        <div class="stage"><div class="n">1</div><b>Réception</b><p>Les exports du jour arrivent tels quels : caisse, site, logiciel de réservation…</p><div class="tools">CSV · Python</div></div>
-        <div class="stage"><div class="n">2</div><b>Contrat</b><p>Un fichier YAML relie leurs colonnes au modèle commun et refuse tout fichier non conforme.</p><div class="tools">YAML · dlt</div></div>
-        <div class="stage"><div class="n">3</div><b>Nettoyage</b><p>Typage, doublons supprimés, lignes suspectes mises en quarantaine.</p><div class="tools">DuckDB · dbt</div></div>
-        <div class="stage"><div class="n">4</div><b>IA et modélisation</b><p>Une IA lit chaque avis (thème, sentiment). Faits incrémentaux, historique SCD2, indicateurs.</p><div class="tools">fastembed · dbt · 31 tests</div></div>
-        <div class="stage"><div class="n">5</div><b>Publication</b><p>Le tableau de bord est reconstruit et publié chaque nuit à 5 h 30.</p><div class="tools">GitHub Actions · Pages</div></div>
-      </div>
+      <h3>${tr("Comment fonctionne Pulse", "How Pulse works")}</h3>
+      <p class="note">${tr("Chaque nuit, sans intervention, les exports de l'entreprise deviennent ce tableau de bord.", "Every night, hands-free, the company's exports become this dashboard.")}</p>
+      <div class="how">${stages.map(([t, p, tools], i) => `<div class="stage"><div class="n">${i + 1}</div><b>${t}</b><p>${p}</p><div class="tools">${tools}</div></div>`).join("")}</div>
     </section>
     <section class="card" style="margin-bottom:12px">
-      <h3>Une seule plateforme, n'importe quelle industrie</h3>
-      <p class="note">Le code est le même pour toutes les industries. Seul le contrat change : voici comment les transactions de chacune sont reliées au modèle commun.</p>
+      <h3>${tr("Une seule plateforme, n'importe quelle industrie", "One platform, any industry")}</h3>
+      <p class="note">${tr("Le code est le même pour toutes les industries. Seul le contrat change : voici comment les transactions de chacune sont reliées au modèle commun.", "The code is the same for every industry. Only the contract changes: here is how each one's transactions map to the common model.")}</p>
       <div style="overflow-x:auto"><table>
-        <thead><tr><th>Champ commun</th>${names.map(n => `<th>${esc(ind[n].display_name)} <span class="muted mono">${esc(ind[n].contract.transactions.file)}</span></th>`).join("")}</tr></thead>
+        <thead><tr><th>${tr("Champ commun", "Common field")}</th>${names.map(n => `<th>${esc(L(ind[n].display_name))} <span class="muted mono">${esc(ind[n].contract.transactions.file)}</span></th>`).join("")}</tr></thead>
         <tbody>${fields.map(f => `<tr><td><b class="mono">${f}</b></td>${names.map(n => `<td><code>${esc(ind[n].contract.transactions.columns[f])}</code></td>`).join("")}</tr>`).join("")}</tbody>
       </table></div>
-      <p class="note" style="margin-top:10px">Ajouter la banque, les télécoms ou la santé revient à écrire un nouveau contrat de ce type.</p>
+      <p class="note" style="margin-top:10px">${tr("Ajouter la banque, les télécoms ou la santé revient à écrire un nouveau contrat de ce type.", "Adding banking, telecoms or healthcare means writing one more contract like these.")}</p>
     </section>
     <section class="card">
-      <h3>Technologies</h3><p class="note">Toutes gratuites et open source</p>
-      ${["Python", "dlt", "DuckDB", "dbt-core", "SQL", "IA multilingue locale (fastembed)", "GitHub Actions", "GitHub Pages", "HTML / SVG"].map(t => `<span class="pill">${t}</span>`).join("")}
-      <p style="margin:8px 0 0"><a href="https://github.com/raskel00/pulse" target="_blank" rel="noopener">Voir le code source sur GitHub →</a></p>
+      <h3>${tr("Technologies", "Tech stack")}</h3><p class="note">${tr("Toutes gratuites et open source", "All free and open source")}</p>
+      ${["Python", "dlt", "DuckDB", "MotherDuck", "dbt-core", "SQL", tr("IA multilingue locale (fastembed)", "Local multilingual AI (fastembed)"), "Gemini (text-to-SQL)", "Streamlit", "GitHub Actions", "GitHub Pages", "HTML / SVG"].map(t => `<span class="pill">${t}</span>`).join("")}
+      <p style="margin:8px 0 0"><a href="https://github.com/raskel00/pulse" target="_blank" rel="noopener">${tr("Voir le code source sur GitHub →", "See the source code on GitHub →")}</a></p>
     </section>`;
 }
 
 function pageAnalyst() {
   const url = data.analyst_url, ev = analystEval;
   const examples = state.industry === "hospitality"
-    ? ["Quel hôtel rapporte le plus ?", "What is the cancellation rate by booking channel?", "Which theme gets the most negative reviews?"]
-    : ["Quel canal a le taux d'échec le plus élevé ?", "Combien d'avis négatifs par thème ?", "Chiffre d'affaires par jour sur les 60 derniers jours"];
+    ? [tr("Quel hôtel rapporte le plus ?", "Which hotel brings in the most?"), "What is the cancellation rate by booking channel?", "Which theme gets the most negative reviews?"]
+    : [tr("Quel canal a le taux d'échec le plus élevé ?", "Which channel has the highest failure rate?"), tr("Combien d'avis négatifs par thème ?", "How many negative reviews per theme?"), tr("Chiffre d'affaires par jour sur les 60 derniers jours", "Daily revenue over the last 60 days")];
   $("app").innerHTML = `
     <section class="row r-2-1">
       <div class="card">
-        <h3>Posez votre question, l'IA écrit le SQL <span class="ai-badge">IA</span></h3>
-        <p class="note">En français ou en anglais. L'analyste traduit la question en requête SQL, Pulse la vérifie, l'exécute sur les tables Gold et montre le résultat avec la requête.</p>
-        <p style="margin:0 0 8px">Exemples :</p>
+        <h3>${tr("Posez votre question, l'IA écrit le SQL", "Ask a question, the AI writes the SQL")} <span class="ai-badge">${tr("IA", "AI")}</span></h3>
+        <p class="note">${tr("En français ou en anglais. L'analyste traduit la question en requête SQL, Pulse la vérifie, l'exécute sur les tables Gold et montre le résultat avec la requête.", "In English or French. The analyst turns the question into a SQL query, Pulse checks it, runs it on the Gold tables and shows the answer with the query.")}</p>
+        <p style="margin:0 0 8px">${tr("Exemples :", "Examples:")}</p>
         <ul style="margin:0 0 14px;padding-left:18px">${examples.map(q => `<li>${esc(q)}</li>`).join("")}</ul>
-        ${url ? `<a class="link-btn" style="display:inline-block;background:var(--series);color:#fff;border:0;padding:9px 16px;text-decoration:none" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir l'analyste dans un nouvel onglet →</a>`
-              : `<p class="note">L'analyste est en cours de mise en ligne.</p>`}
+        ${url ? `<a class="link-btn" style="display:inline-block;background:var(--series);color:#fff;border:0;padding:9px 16px;text-decoration:none" href="${esc(url)}?lang=${LANG}" target="_blank" rel="noopener">${tr("Ouvrir l'analyste dans un nouvel onglet →", "Open the analyst in a new tab →")}</a>`
+              : `<p class="note">${tr("L'analyste est en cours de mise en ligne.", "The analyst is being deployed.")}</p>`}
       </div>
       <div class="card">
-        <h3>Précision mesurée</h3>
-        ${ev ? `<p class="note">Sur ${ev.questions} questions avec réponse de référence</p>
-          <div class="big-metric">${fmtPct.format(ev.accuracy)}</div><div class="muted" style="font-size:13px">bonnes réponses (${ev.correct} sur ${ev.questions})</div>
-          <p class="note" style="margin-top:10px">Évaluation du ${fmtDate.format(new Date(ev.evaluated_at))}</p>`
-          : `<p class="note">La mesure sur 30 questions sera publiée après le premier passage de l'analyste.</p>`}
-        <h3 style="margin-top:14px">Garde-fous</h3>
+        <h3>${tr("Précision mesurée", "Measured accuracy")}</h3>
+        ${ev ? `<p class="note">${tr(`Sur ${ev.questions} questions avec réponse de référence`, `On ${ev.questions} questions with a reference answer`)}</p>
+          <div class="big-metric">${fmtPct.format(ev.accuracy)}</div><div class="muted" style="font-size:13px">${tr(`bonnes réponses (${ev.correct} sur ${ev.questions})`, `correct answers (${ev.correct} of ${ev.questions})`)}</div>
+          <p class="note" style="margin-top:10px">${tr("Évaluation du ", "Evaluated on ")}${fmtDate.format(new Date(ev.evaluated_at))}</p>`
+          : `<p class="note">${tr("La mesure sur 30 questions sera publiée après le premier passage de l'analyste.", "The 30-question score will be published after the analyst's first run.")}</p>`}
+        <h3 style="margin-top:14px">${tr("Garde-fous", "Guardrails")}</h3>
         <ul class="note" style="padding-left:18px;margin-top:6px">
-          <li>Lecture seule, une requête à la fois</li><li>Tables Gold uniquement, 500 lignes au plus</li>
-          <li>Aucun accès aux fichiers ni au réseau</li><li>Erreur SQL corrigée automatiquement une fois</li></ul>
+          ${[tr("Lecture seule, une requête à la fois", "Read-only, one query at a time"), tr("Tables Gold uniquement, 500 lignes au plus", "Gold tables only, 500 rows max"),
+             tr("Aucun accès aux fichiers ni au réseau", "No file or network access"), tr("Erreur SQL corrigée automatiquement une fois", "SQL errors fixed automatically once")].map(x => `<li>${x}</li>`).join("")}</ul>
       </div>
     </section>
-    ${url ? `<section class="card" style="padding:0;overflow:hidden"><iframe src="${esc(url)}?embed=true" title="Analyste IA de Pulse"
+    ${url ? `<section class="card" style="padding:0;overflow:hidden"><iframe src="${esc(url)}?embed=true&lang=${LANG}" title="${tr("Analyste IA de Pulse", "Pulse AI analyst")}"
         style="width:100%;height:780px;border:0;display:block" loading="lazy"></iframe></section>` : ""}`;
 }
 
@@ -609,14 +633,14 @@ function pageAnalyst() {
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const tokens = (s) => norm(s).split(/[^a-z0-9]+/).filter(Boolean);
 const ROLES = [
-  ["date", "Date", ["date", "jour", "day", "datetime", "timestamp", "created", "horodatage"]],
-  ["amount", "Montant", ["montant", "amount", "total", "ca", "chiffre", "revenue", "revenu", "sales", "vente", "ventes", "prix", "price", "valeur", "value", "ttc", "ht", "paid", "paye", "recette"]],
-  ["rating", "Note client", ["note", "rating", "score", "etoiles", "stars", "satisfaction"]],
-  ["status", "Statut", ["statut", "status", "etat", "state"]],
-  ["channel", "Canal", ["canal", "channel", "source", "origine", "plateforme", "platform", "magasin", "store", "boutique", "agence", "site"]],
-  ["category", "Catégorie", ["categorie", "category", "famille", "rayon", "departement", "department", "gamme", "type"]],
-  ["product", "Produit", ["produit", "product", "article", "item", "sku", "designation", "libelle", "service", "offre"]],
-  ["customer", "Client", ["client", "customer", "acheteur", "buyer", "email", "telephone", "phone", "user", "patient", "abonne"]],
+  ["date", tr("Date", "Date"), ["date", "jour", "day", "datetime", "timestamp", "created", "horodatage"]],
+  ["amount", tr("Montant", "Amount"), ["montant", "amount", "total", "ca", "chiffre", "revenue", "revenu", "sales", "vente", "ventes", "prix", "price", "valeur", "value", "ttc", "ht", "paid", "paye", "recette"]],
+  ["rating", tr("Note client", "Customer rating"), ["note", "rating", "score", "etoiles", "stars", "satisfaction"]],
+  ["status", tr("Statut", "Status"), ["statut", "status", "etat", "state"]],
+  ["channel", tr("Canal", "Channel"), ["canal", "channel", "source", "origine", "plateforme", "platform", "magasin", "store", "boutique", "agence", "site"]],
+  ["category", tr("Catégorie", "Category"), ["categorie", "category", "famille", "rayon", "departement", "department", "gamme", "type"]],
+  ["product", tr("Produit", "Product"), ["produit", "product", "article", "item", "sku", "designation", "libelle", "service", "offre"]],
+  ["customer", tr("Client", "Customer"), ["client", "customer", "acheteur", "buyer", "email", "telephone", "phone", "user", "patient", "abonne"]],
 ];
 const FAILED = /annul|cancel|rembours|refund|retour|return|echou|echec|fail|rejet|declin|impaye|unpaid|no.?show|perdu|lost|void/;
 const CURRENCIES = ["XOF", "XAF", "NGN", "GHS", "KES", "MAD", "EUR", "USD", "GBP", "CAD", "CHF"];
@@ -643,7 +667,7 @@ function parseCsv(text) {
     } else field += c;
   }
   if (field !== "" || row.length) { row.push(field); rows.push(row); }
-  const header = (rows.shift() || []).map((h, i) => h.trim() || `Colonne ${i + 1}`);
+  const header = (rows.shift() || []).map((h, i) => h.trim() || `${tr("Colonne", "Column")} ${i + 1}`);
   return { header, rows };
 }
 const NUMBERISH = /^[-+]?[^\d\s-]{0,4}\s*\d[\d\s\u00a0\u202f.,']*\s*[^\d\s]{0,5}$/;
@@ -721,8 +745,8 @@ function analyseImport() {
     if (!day || isNaN(amount)) { skipped++; continue; }
     const rating = toNumber(col(r, "rating"));
     recs.push({ day, amount, failed: map.status !== undefined && FAILED.test(norm(col(r, "status"))) || amount < 0,
-      category: col(r, "category") || "Non renseigné", product: col(r, "product") || "Non renseigné",
-      channel: col(r, "channel") || "Non renseigné", customer: col(r, "customer"), rating: isNaN(rating) ? null : rating });
+      category: col(r, "category") || L("Non renseigné"), product: col(r, "product") || L("Non renseigné"),
+      channel: col(r, "channel") || L("Non renseigné"), customer: col(r, "customer"), rating: isNaN(rating) ? null : rating });
   }
   recs.sort((a, b) => a.day < b.day ? -1 : 1);
   const byDay = new Map();
@@ -753,46 +777,46 @@ function importTile(label, help, value) {
 }
 
 function pageImport() {
-  $("insights").innerHTML = imp.parsed ? "" : `<li><span class="dot" aria-hidden="true">↥</span><span>Déposez l'export de vos ventes (CSV) : Pulse en tire votre tableau de bord en quelques secondes.</span></li>
-    <li><span class="dot" aria-hidden="true">🔒</span><span>Le fichier est lu <b>dans votre navigateur</b> : rien n'est envoyé ni enregistré.</span></li>`;
-  $("hero-sub").textContent = imp.parsed ? `Vos données · ${imp.file} · ${fmtInt.format(imp.parsed.rows.length)} lignes` : "Vos données · aucun fichier chargé";
+  $("insights").innerHTML = imp.parsed ? "" : `<li><span class="dot" aria-hidden="true">↥</span><span>${tr("Déposez l'export de vos ventes (CSV) : Pulse en tire votre tableau de bord en quelques secondes.", "Drop your sales export (CSV): Pulse turns it into your dashboard in seconds.")}</span></li>
+    <li><span class="dot" aria-hidden="true">🔒</span><span>${tr("Le fichier est lu <b>dans votre navigateur</b> : rien n'est envoyé ni enregistré.", "The file is read <b>in your browser</b>: nothing is uploaded or stored.")}</span></li>`;
+  $("hero-sub").textContent = imp.parsed ? `${tr("Vos données", "Your data")} · ${imp.file} · ${fmtInt.format(imp.parsed.rows.length)} ${tr("lignes", "rows")}` : tr("Vos données · aucun fichier chargé", "Your data · no file loaded");
   const roleSelect = ([role, label]) => `<label class="map-field"><span>${label}${role === "date" || role === "amount" ? " *" : ""}</span>
-    <select data-role="${role}"><option value="">— aucune —</option>${imp.parsed.header.map((h, i) => `<option value="${i}" ${imp.map[role] === i ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`;
+    <select data-role="${role}"><option value="">${tr("— aucune —", "— none —")}</option>${imp.parsed.header.map((h, i) => `<option value="${i}" ${imp.map[role] === i ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`;
   $("app").innerHTML = `
     <section class="card import-card">
       <div class="drop" id="drop">
         <input type="file" id="file" accept=".csv,.txt,text/csv" hidden>
         <div class="drop-icon" aria-hidden="true">↥</div>
-        <div><b>${imp.parsed ? "Changer de fichier" : "Déposez votre fichier CSV ici"}</b>
-          <div class="muted" style="font-size:13px">ou <button type="button" class="linkish" id="pick">choisissez-le sur votre ordinateur</button>.
-          Une ligne par vente : il faut au moins une date et un montant. Séparateur, format des dates et des nombres détectés tout seuls.</div></div>
+        <div><b>${imp.parsed ? tr("Changer de fichier", "Change file") : tr("Déposez votre fichier CSV ici", "Drop your CSV file here")}</b>
+          <div class="muted" style="font-size:13px">${tr("ou", "or")} <button type="button" class="linkish" id="pick">${tr("choisissez-le sur votre ordinateur", "pick it from your computer")}</button>.
+          ${tr("Une ligne par vente : il faut au moins une date et un montant. Séparateur, format des dates et des nombres détectés tout seuls.", "One row per sale: a date and an amount are enough. Separator, date and number formats are detected automatically.")}</div></div>
         <div class="drop-actions">
-          <button type="button" class="link-btn primary" id="sample">Essayer avec un exemple</button>
-          <a class="link-btn" href="exemples/ventes-boutique.csv" download>Télécharger l'exemple</a>
+          <button type="button" class="link-btn primary" id="sample">${tr("Essayer avec un exemple", "Try with a sample")}</button>
+          <a class="link-btn" href="exemples/ventes-boutique.csv" download>${tr("Télécharger l'exemple", "Download the sample")}</a>
         </div>
       </div>
-      <p class="note" style="margin:10px 0 0">🔒 Le fichier est lu dans votre navigateur. Rien n'est envoyé sur internet ni conservé : fermez l'onglet et tout disparaît.</p>
+      <p class="note" style="margin:10px 0 0">🔒 ${tr("Le fichier est lu dans votre navigateur. Rien n'est envoyé sur internet ni conservé : fermez l'onglet et tout disparaît.", "The file is read in your browser. Nothing is sent over the internet or kept: close the tab and it's gone.")}</p>
       ${imp.error ? `<p class="import-error">${esc(imp.error)}</p>` : ""}
     </section>
     ${imp.parsed ? `<section class="card" style="margin-top:12px">
-      <div class="card-head"><div><h3>Colonnes reconnues</h3><p class="note">Pulse a deviné le rôle de chaque colonne. Corrigez si besoin : le tableau se met à jour aussitôt.</p></div></div>
+      <div class="card-head"><div><h3>${tr("Colonnes reconnues", "Detected columns")}</h3><p class="note">${tr("Pulse a deviné le rôle de chaque colonne. Corrigez si besoin : le tableau se met à jour aussitôt.", "Pulse guessed what each column is. Fix it if needed: the dashboard updates instantly.")}</p></div></div>
       <div class="map-grid">${ROLES.map(roleSelect).join("")}
-        <label class="map-field"><span>Devise</span><select id="ccy">${CURRENCIES.map(c => `<option ${c === imp.currency ? "selected" : ""}>${c}</option>`).join("")}</select></label>
-        <label class="map-field"><span>Format des dates</span><select id="dayfirst"><option value="1" ${imp.dayFirst ? "selected" : ""}>jour/mois (31/12)</option><option value="0" ${imp.dayFirst ? "" : "selected"}>mois/jour (12/31)</option></select></label>
+        <label class="map-field"><span>${tr("Devise", "Currency")}</span><select id="ccy">${CURRENCIES.map(c => `<option ${c === imp.currency ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+        <label class="map-field"><span>${tr("Format des dates", "Date format")}</span><select id="dayfirst"><option value="1" ${imp.dayFirst ? "selected" : ""}>${tr("jour/mois (31/12)", "day/month (31/12)")}</option><option value="0" ${imp.dayFirst ? "" : "selected"}>${tr("mois/jour (12/31)", "month/day (12/31)")}</option></select></label>
       </div><div id="import-status" class="note" style="margin:10px 0 0"></div></section>
       <div id="import-result"></div>` : ""}`;
 
   const load = (name, text) => {
     try {
       const parsed = parseCsv(text);
-      if (!parsed.rows.length) throw new Error("Le fichier ne contient aucune ligne de données.");
+      if (!parsed.rows.length) throw new Error(tr("Le fichier ne contient aucune ligne de données.", "The file has no data rows."));
       Object.assign(imp, { file: name, parsed, error: "" }, guessMapping(parsed));
-    } catch (e) { Object.assign(imp, { parsed: null, error: `Lecture impossible : ${e.message}` }); }
+    } catch (e) { Object.assign(imp, { parsed: null, error: `${tr("Lecture impossible : ", "Could not read the file: ")}${e.message}` }); }
     pageImport();
   };
   const readFile = (f) => {
     if (!f) return;
-    if (f.size > 60e6) { imp.error = "Fichier trop gros pour la démo (60 Mo au plus)."; return pageImport(); }
+    if (f.size > 60e6) { imp.error = tr("Fichier trop gros pour la démo (60 Mo au plus).", "File too large for the demo (60 MB max)."); return pageImport(); }
     const reader = new FileReader();
     reader.onload = () => {
       let text = reader.result;
@@ -808,7 +832,7 @@ function pageImport() {
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
   drop.ondragleave = () => drop.classList.remove("over");
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); readFile(e.dataTransfer.files[0]); };
-  $("sample").onclick = () => fetch("exemples/ventes-boutique.csv").then(r => r.text()).then(t => load("ventes-boutique.csv (exemple)", t));
+  $("sample").onclick = () => fetch("exemples/ventes-boutique.csv").then(r => r.text()).then(t => load(tr("ventes-boutique.csv (exemple)", "ventes-boutique.csv (sample)"), t));
   if (!imp.parsed) return;
   document.querySelectorAll(".map-grid select[data-role]").forEach(s => s.onchange = () => {
     const v = s.value === "" ? undefined : +s.value;
@@ -824,77 +848,78 @@ function pageImport() {
 function renderImportResult() {
   const out = $("import-result"), status = $("import-status");
   if (imp.map.date === undefined || imp.map.amount === undefined) {
-    status.innerHTML = `<span class="import-error">Choisissez au moins la colonne de date et celle du montant.</span>`;
+    status.innerHTML = `<span class="import-error">${tr("Choisissez au moins la colonne de date et celle du montant.", "Pick at least the date column and the amount column.")}</span>`;
     out.innerHTML = ""; $("insights").innerHTML = ""; return;
   }
   const a = analyseImport(), recs = a.recs;
-  status.textContent = `${fmtInt.format(recs.length)} ventes lues` + (a.skipped ? `, ${fmtInt.format(a.skipped)} ligne${a.skipped > 1 ? "s" : ""} ignorée${a.skipped > 1 ? "s" : ""} (date ou montant illisible).` : ", aucune ligne ignorée.");
-  if (!recs.length) { out.innerHTML = `<p class="import-error">Aucune ligne n'a une date et un montant lisibles avec ces colonnes.</p>`; return; }
-  const m = (v, compact = true) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: imp.currency,
+  status.textContent = tr(`${fmtInt.format(recs.length)} ventes lues` + (a.skipped ? `, ${fmtInt.format(a.skipped)} ligne${a.skipped > 1 ? "s" : ""} ignorée${a.skipped > 1 ? "s" : ""} (date ou montant illisible).` : ", aucune ligne ignorée."),
+    `${fmtInt.format(recs.length)} sales read` + (a.skipped ? `, ${fmtInt.format(a.skipped)} row${a.skipped > 1 ? "s" : ""} skipped (unreadable date or amount).` : ", no rows skipped."));
+  if (!recs.length) { out.innerHTML = `<p class="import-error">${tr("Aucune ligne n'a une date et un montant lisibles avec ces colonnes.", "No row has a readable date and amount with these columns.")}</p>`; return; }
+  const m = (v, compact = true) => new Intl.NumberFormat(LOC, { style: "currency", currency: imp.currency,
     notation: compact ? "compact" : "standard", maximumFractionDigits: compact ? 1 : 0 }).format(v);
   const ok = recs.filter(r => !r.failed), revenue = sum(ok, "amount");
   const has = (role) => imp.map[role] !== undefined;
   const rated = recs.filter(r => r.rating !== null);
   const tiles = [
-    importTile("Chiffre d'affaires", "Somme des ventes réussies (hors annulées, remboursées ou retournées).", m(revenue)),
-    importTile("Ventes", "Nombre de lignes de vente lues, tous statuts.", fmtInt.format(recs.length)),
-    importTile("Panier moyen", "Chiffre d'affaires divisé par le nombre de ventes réussies.", m(revenue / Math.max(1, ok.length))),
+    importTile(tr("Chiffre d'affaires", "Revenue"), tr("Somme des ventes réussies (hors annulées, remboursées ou retournées).", "Sum of successful sales (excluding cancelled, refunded or returned)."), m(revenue)),
+    importTile(tr("Ventes", "Sales"), tr("Nombre de lignes de vente lues, tous statuts.", "Number of sales rows read, any status."), fmtInt.format(recs.length)),
+    importTile(tr("Panier moyen", "Average order value"), tr("Chiffre d'affaires divisé par le nombre de ventes réussies.", "Revenue divided by the number of successful sales."), m(revenue / Math.max(1, ok.length))),
   ];
-  if (has("customer")) tiles.push(importTile("Clients différents", "Nombre de clients distincts dans le fichier.", fmtInt.format(new Set(recs.map(r => r.customer).filter(Boolean)).size)));
-  if (has("status")) tiles.push(importTile("Taux d'échec", "Part des ventes annulées, remboursées, retournées ou non payées, d'après la colonne de statut.", fmtPct.format(1 - ok.length / recs.length)));
-  if (rated.length) tiles.push(importTile("Note moyenne", `Moyenne des ${fmtInt.format(rated.length)} notes du fichier.`, dec(sum(rated, "rating") / rated.length) + (Math.max(...rated.map(r => r.rating)) <= 5 ? " / 5" : " / 10")));
-  const dim = has("category") ? ["category", "Par catégorie"] : has("product") ? ["product", "Par produit"] : null;
+  if (has("customer")) tiles.push(importTile(tr("Clients différents", "Distinct customers"), tr("Nombre de clients distincts dans le fichier.", "Number of distinct customers in the file."), fmtInt.format(new Set(recs.map(r => r.customer).filter(Boolean)).size)));
+  if (has("status")) tiles.push(importTile(tr("Taux d'échec", "Failure rate"), tr("Part des ventes annulées, remboursées, retournées ou non payées, d'après la colonne de statut.", "Share of cancelled, refunded, returned or unpaid sales, from the status column."), fmtPct.format(1 - ok.length / recs.length)));
+  if (rated.length) tiles.push(importTile(tr("Note moyenne", "Average rating"), tr(`Moyenne des ${fmtInt.format(rated.length)} notes du fichier.`, `Average of the file's ${fmtInt.format(rated.length)} ratings.`), dec(sum(rated, "rating") / rated.length) + (Math.max(...rated.map(r => r.rating)) <= 5 ? " / 5" : " / 10")));
+  const dim = has("category") ? ["category", tr("Par catégorie", "By category")] : has("product") ? ["product", tr("Par produit", "By product")] : null;
   out.innerHTML = `
     <section class="tiles ${tiles.length <= 4 ? "four" : tiles.length === 6 ? "six" : ""}" style="margin-top:12px">${tiles.join("")}</section>
     <section class="row ${dim ? "r-2-1" : ""}">
-      <div class="card"><h3>Chiffre d'affaires par jour</h3><p class="note">Du ${fmtDate.format(new Date(a.daily[0].day))} au ${fmtDate.format(new Date(a.daily[a.daily.length - 1].day))}</p><div id="i-revenue"></div></div>
-      ${dim ? `<div class="card"><h3>${dim[1]}</h3><p class="note">Part du chiffre d'affaires, 10 premiers</p><div id="i-dim"></div></div>` : ""}
+      <div class="card"><h3>${tr("Chiffre d'affaires par jour", "Daily revenue")}</h3><p class="note">${tr("Du ", "From ")}${fmtDate.format(new Date(a.daily[0].day))}${tr(" au ", " to ")}${fmtDate.format(new Date(a.daily[a.daily.length - 1].day))}</p><div id="i-revenue"></div></div>
+      ${dim ? `<div class="card"><h3>${dim[1]}</h3><p class="note">${tr("Part du chiffre d'affaires, 10 premiers", "Share of revenue, top 10")}</p><div id="i-dim"></div></div>` : ""}
     </section>
     <section class="row r-1-1">
-      ${has("channel") ? `<div class="card"><h3>Ventes par canal</h3><p class="note">${has("status") ? "Survolez une barre pour voir son taux d'échec" : "Nombre de ventes"}</p><div id="i-chan"></div></div>` : ""}
-      ${has("product") && dim?.[0] !== "product" ? `<div class="card"><h3>Produits qui rapportent le plus</h3><p class="note">Chiffre d'affaires, 10 premiers</p><div id="i-prod"></div></div>` : ""}
+      ${has("channel") ? `<div class="card"><h3>${tr("Ventes par canal", "Sales by channel")}</h3><p class="note">${has("status") ? tr("Survolez une barre pour voir son taux d'échec", "Hover a bar to see its failure rate") : tr("Nombre de ventes", "Number of sales")}</p><div id="i-chan"></div></div>` : ""}
+      ${has("product") && dim?.[0] !== "product" ? `<div class="card"><h3>${tr("Produits qui rapportent le plus", "Top-earning products")}</h3><p class="note">${tr("Chiffre d'affaires, 10 premiers", "Revenue, top 10")}</p><div id="i-prod"></div></div>` : ""}
     </section>`;
   const daily = a.daily;
-  lineChart($("i-revenue"), daily, { value: r => r.revenue, format: v => m(v), tipLabel: r => `${m(r.revenue, false)}<br>${fmtInt.format(r.transactions)} ventes` });
+  lineChart($("i-revenue"), daily, { value: r => r.revenue, format: v => m(v), tipLabel: r => `${m(r.revenue, false)}<br>${fmtInt.format(r.transactions)} ${tr("ventes", "sales")}` });
   if (dim) {
     const g = a.group(dim[0]).sort((x, y) => y.revenue - x.revenue).slice(0, 10);
     barChart($("i-dim"), g, { label: r => r.name, value: r => r.revenue, format: v => fmtPct.format(v / Math.max(1, revenue)),
-      tip: r => `<b>${esc(r.name)}</b>${m(r.revenue, false)} · ${fmtInt.format(r.transactions)} ventes` });
+      tip: r => `<b>${esc(r.name)}</b>${m(r.revenue, false)} · ${fmtInt.format(r.transactions)} ${tr("ventes", "sales")}` });
   }
   if (has("channel")) {
     const g = a.group("channel").sort((x, y) => y.transactions - x.transactions).slice(0, 10);
     barChart($("i-chan"), g, { label: r => r.name, value: r => r.transactions, format: v => fmtInt.format(v),
-      tip: r => `<b>${esc(r.name)}</b>${fmtInt.format(r.transactions)} ventes · ${m(r.revenue, false)}${has("status") ? ` · ${fmtPct.format(r.failed / r.transactions)} d'échec` : ""}` });
+      tip: r => `<b>${esc(r.name)}</b>${fmtInt.format(r.transactions)} ${tr("ventes", "sales")} · ${m(r.revenue, false)}${has("status") ? ` · ${fmtPct.format(r.failed / r.transactions)} ${tr("d'échec", "failed")}` : ""}` });
   }
   if ($("i-prod")) {
     const g = a.group("product").sort((x, y) => y.revenue - x.revenue).slice(0, 10);
     barChart($("i-prod"), g, { label: r => r.name, value: r => r.revenue, format: v => m(v), maxLabel: 190,
-      tip: r => `<b>${esc(r.name)}</b>${m(r.revenue, false)} · ${fmtInt.format(r.transactions)} ventes` });
+      tip: r => `<b>${esc(r.name)}</b>${m(r.revenue, false)} · ${fmtInt.format(r.transactions)} ${tr("ventes", "sales")}` });
   }
 
   // Résumé automatique, comme pour la démo.
   const tips = [];
   const best = daily.reduce((x, y) => (y.revenue > x.revenue ? y : x));
-  tips.push(["★", `Meilleur jour : <b>${fmtLong.format(new Date(best.day))}</b>, avec ${m(best.revenue)}.`]);
+  tips.push(["★", tr(`Meilleur jour : <b>${fmtLong.format(new Date(best.day))}</b>, avec ${m(best.revenue)}.`, `Best day: <b>${fmtLong.format(new Date(best.day))}</b>, with ${m(best.revenue)}.`)]);
   if (daily.length >= 14) {
     const last7 = sum(daily.slice(-7), "revenue"), prev7 = sum(daily.slice(-14, -7), "revenue");
     if (prev7 > 0) { const d = (last7 - prev7) / prev7;
-      tips.push([d >= 0 ? "↗" : "↘", `Les 7 derniers jours sont <b>${fmtPct.format(Math.abs(d))} ${d >= 0 ? "au-dessus" : "en dessous"}</b> des 7 jours d'avant.`]); }
+      tips.push([d >= 0 ? "↗" : "↘", tr(`Les 7 derniers jours sont <b>${fmtPct.format(Math.abs(d))} ${d >= 0 ? "au-dessus" : "en dessous"}</b> des 7 jours d'avant.`, `The last 7 days are <b>${fmtPct.format(Math.abs(d))} ${d >= 0 ? "above" : "below"}</b> the 7 days before.`)]); }
   }
   if (dim) { const g = a.group(dim[0]).sort((x, y) => y.revenue - x.revenue);
-    if (g.length > 1) tips.push(["◆", `<b>${esc(g[0].name)}</b> pèse ${fmtPct.format(g[0].revenue / Math.max(1, revenue))} du chiffre d'affaires.`]); }
+    if (g.length > 1) tips.push(["◆", tr(`<b>${esc(g[0].name)}</b> pèse ${fmtPct.format(g[0].revenue / Math.max(1, revenue))} du chiffre d'affaires.`, `<b>${esc(g[0].name)}</b> makes up ${fmtPct.format(g[0].revenue / Math.max(1, revenue))} of revenue.`)]); }
   if (has("channel") && has("status")) {
     const g = a.group("channel").filter(c => c.transactions >= 20).map(c => ({ ...c, rate: c.failed / c.transactions })).sort((x, y) => y.rate - x.rate);
-    if (g.length > 1 && g[0].rate > 0) tips.push(["!", `Le canal <b>${esc(g[0].name)}</b> a le plus d'échecs : ${fmtPct.format(g[0].rate)}, contre ${fmtPct.format(1 - ok.length / recs.length)} en moyenne.`]);
+    if (g.length > 1 && g[0].rate > 0) tips.push(["!", tr(`Le canal <b>${esc(g[0].name)}</b> a le plus d'échecs : ${fmtPct.format(g[0].rate)}, contre ${fmtPct.format(1 - ok.length / recs.length)} en moyenne.`, `<b>${esc(g[0].name)}</b> has the most failures: ${fmtPct.format(g[0].rate)}, against ${fmtPct.format(1 - ok.length / recs.length)} on average.`)]);
   }
   $("insights").innerHTML = tips.slice(0, 4).map(([icon, text]) => `<li><span class="dot" aria-hidden="true">${icon}</span><span>${text}</span></li>`).join("");
 }
 
 function downloadCsv(rows) {
-  const header = ["jour", "chiffre_affaires", "transactions", "transactions_reussies", "panier_moyen", "note_moyenne"];
+  const header = EN ? ["day", "revenue", "transactions", "completed_transactions", "average_order_value", "average_rating"] : ["jour", "chiffre_affaires", "transactions", "transactions_reussies", "panier_moyen", "note_moyenne"];
   const lines = rows.map(r => [r.day, r.revenue, r.transactions, r.completed_transactions, r.average_order_value, r.avg_rating ?? ""].join(","));
   const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `pulse-${state.industry}-${state.period}j.csv` });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `pulse-${state.industry}-${state.period}${tr("j", "d")}.csv` });
   a.click(); URL.revokeObjectURL(a.href);
 }
 
@@ -902,7 +927,7 @@ function downloadCsv(rows) {
 const PAGES = { overview: pageOverview, customers: pageCustomers, reviews: pageReviews, analyst: pageAnalyst, import: pageImport, quality: pageQuality, how: pageHow };
 function render() {
   const d = cur();
-  $("hero-sub").textContent = `${d.display_name} · données à jour au ${fmtDate.format(new Date(d.last_day))} · montants en ${d.currency}`;
+  $("hero-sub").textContent = tr(`${d.display_name} · données à jour au ${fmtDate.format(new Date(d.last_day))} · montants en ${d.currency}`, `${L(d.display_name)} · data as of ${fmtDate.format(new Date(d.last_day))} · amounts in ${d.currency}`);
   document.querySelectorAll("#industry-switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.industry));
   document.querySelectorAll("#period-switch button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === state.period));
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === state.tab));
@@ -920,6 +945,21 @@ function readHash() {
 }
 
 // Thème : celui du système par défaut, mémorisé si on le change.
+// Textes fixes de la page et bouton de langue (la page se recharge dans l'autre langue).
+document.documentElement.lang = LANG;
+if (EN) {
+  document.title = "Pulse · Your sales and customer reviews, every morning";
+  document.querySelector(".hero h1").textContent = "Your sales and customer reviews, summed up every morning";
+  document.querySelector(".insights h2").textContent = "Key takeaways";
+  document.querySelector(".gh span").textContent = "Source code";
+  $("theme").setAttribute("aria-label", "Toggle light and dark theme");
+  $("footer-text").innerHTML = 'Fully synthetic data, generated every night for the demo. Pulse is open source: <a href="https://github.com/raskel00/pulse">github.com/raskel00/pulse</a>.';
+  $("app").innerHTML = '<p class="skeleton">Loading…</p>'; $("hero-sub").textContent = "Loading data…";
+}
+$("lang").textContent = EN ? "FR" : "EN";
+$("lang").setAttribute("aria-label", EN ? "Passer en français" : "Switch to English");
+$("lang").onclick = () => { const u = new URL(location.href); u.searchParams.set("lang", EN ? "fr" : "en"); location.href = u.toString(); };
+
 const savedTheme = localStorage.getItem("pulse-theme");
 document.documentElement.dataset.theme = savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 $("theme").onclick = () => {
@@ -934,15 +974,15 @@ fetch("data/pulse.json").then(r => r.json()).then(json => {
   state.industry = names[0];
   readHash();
   $("tabs").innerHTML = TABS.map(([v, l]) => `<button role="tab" type="button" data-v="${v}">${l}</button>`).join("");
-  $("industry-switch").innerHTML = names.map(n => `<button type="button" data-v="${n}">${esc(data.industries[n].display_name)}</button>`).join("");
+  $("industry-switch").innerHTML = names.map(n => `<button type="button" data-v="${n}">${esc(L(data.industries[n].display_name))}</button>`).join("");
   $("period-switch").innerHTML = PERIODS.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join("");
   $("tabs").onclick = e => { const v = e.target.closest("button")?.dataset.v; if (v) { state.tab = v; render(); window.scrollTo({ top: 0 }); } };
   $("industry-switch").onclick = e => { const v = e.target.dataset.v; if (v) { state.industry = v; state.theme = "all"; render(); } };
   $("period-switch").onclick = e => { const v = e.target.dataset.v; if (v) { state.period = +v; render(); } };
-  $("exported").textContent = "Dernière mise à jour : " + fmtDate.format(new Date(data.exported_at)) + ".";
+  $("exported").textContent = tr("Dernière mise à jour : ", "Last updated: ") + fmtDate.format(new Date(data.exported_at)) + ".";
   render();
   let t; window.addEventListener("resize", () => { clearTimeout(t); t = setTimeout(render, 150); });
-}).catch(() => { $("app").innerHTML = `<p class="skeleton">Impossible de charger les données. Réessayez dans un instant.</p>`; });
+}).catch(() => { $("app").innerHTML = `<p class="skeleton">${tr("Impossible de charger les données. Réessayez dans un instant.", "Could not load the data. Please try again in a moment.")}</p>`; });
 </script>
 </body>
 </html>

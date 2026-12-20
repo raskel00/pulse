@@ -1,5 +1,7 @@
 # Pulse
 
+**Français** · [English](README.en.md)
+
 **Les ventes et les avis clients de n'importe quelle entreprise, transformés chaque jour en indicateurs fiables, avec 0 € d'infrastructure.**
 
 Pulse est une plateforme de données de bout en bout : ingestion, entrepôt, modélisation en couches Bronze, Silver et Gold, tests de qualité, historisation SCD2, orchestration et tableau de bord public. Elle ne dépend d'aucune industrie : un fichier de contrat YAML relie les exports d'une entreprise au modèle commun, sans toucher au code.

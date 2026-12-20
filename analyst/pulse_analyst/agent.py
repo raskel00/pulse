@@ -26,13 +26,13 @@ Règles :
   transaction_date > (date la plus récente) - INTERVAL N DAY.
 - Pour l'historique des clients (SCD2), dim_customers a une ligne par version ; is_current = true pour l'état actuel.
 - Arrondis les montants à 2 décimales et les parts en pourcentage à 1 décimale.
-- Donne des noms de colonnes clairs, en français, en snake_case.
+- Donne des noms de colonnes clairs, en snake_case, dans la langue de la question (français ou anglais).
 - Limite à 50 lignes sauf si la question demande une série par jour.
 
 Catalogue :
 {catalog}
 
-Réponds en JSON : {{"sql": "...", "explanation": "une phrase en français qui dit ce que montre le résultat",
+Réponds en JSON : {{"sql": "...", "explanation": "une phrase, dans la langue de la question, qui dit ce que montre le résultat",
 "chart": {{"type": "line" | "bar" | "none", "x": "nom de colonne", "y": "nom de colonne"}}}}
 {retry}
 Question : {question}"""

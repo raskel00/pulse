@@ -9,7 +9,29 @@ from pulse_analyst.agent import ask, summarize
 from pulse_analyst.llm import LLMError
 from pulse_analyst.warehouse import connect
 
-INDUSTRIES = {"ecommerce": "E-commerce", "hospitality": "Hôtellerie"}
+# Langue : ?lang=en dans l'adresse (le tableau de bord la transmet), français par défaut.
+EN = st.query_params.get("lang") == "en"
+
+
+def tr(fr: str, en: str) -> str:
+    return en if EN else fr
+
+
+INDUSTRIES = {"ecommerce": "E-commerce", "hospitality": tr("Hôtellerie", "Hospitality")}
+EXAMPLES_EN = {
+    "ecommerce": [
+        "What was revenue over the last 30 days?",
+        "Which channel has the highest failure rate?",
+        "How many negative reviews per theme?",
+        "Daily revenue over the last 60 days",
+    ],
+    "hospitality": [
+        "Which hotel brings in the most revenue?",
+        "What is the cancellation rate by booking channel?",
+        "Which theme gets the most negative reviews?",
+        "Bookings per day over the last month",
+    ],
+}
 EXAMPLES = {
     "ecommerce": [
         "Quel est le chiffre d'affaires des 30 derniers jours ?",
@@ -24,9 +46,10 @@ EXAMPLES = {
         "Réservations par jour sur le dernier mois",
     ],
 }
+EXAMPLES = EXAMPLES_EN if EN else EXAMPLES
 MAX_QUESTIONS = 20  # par visiteur et par session : protège le quota gratuit du modèle
 
-st.set_page_config(page_title="Pulse · Analyste IA", page_icon="📈", layout="wide")
+st.set_page_config(page_title=tr("Pulse · Analyste IA", "Pulse · AI analyst"), page_icon="📈", layout="wide")
 
 
 @st.cache_resource(ttl=6 * 3600)
@@ -57,11 +80,13 @@ def chart(data: pd.DataFrame, kind: str, x: str, y: str):
     return (bars + values).properties(height=alt.Step(34))
 
 
-st.title("Analyste IA")
-st.caption("Posez une question sur les données de Pulse, en français ou en anglais. "
-           "L'IA écrit la requête SQL, Pulse la vérifie et l'exécute, puis montre le résultat.")
+st.title(tr("Analyste IA", "AI analyst"))
+st.caption(tr("Posez une question sur les données de Pulse, en français ou en anglais. "
+              "L'IA écrit la requête SQL, Pulse la vérifie et l'exécute, puis montre le résultat.",
+              "Ask a question about Pulse's data, in English or French. "
+              "The AI writes the SQL query, Pulse checks and runs it, then shows the answer."))
 
-industry = st.segmented_control("Industrie", list(INDUSTRIES), format_func=INDUSTRIES.get,
+industry = st.segmented_control(tr("Industrie", "Industry"), list(INDUSTRIES), format_func=INDUSTRIES.get,
                                 default="ecommerce", label_visibility="collapsed") or "ecommerce"
 st.session_state.setdefault("history", [])
 st.session_state.setdefault("asked", 0)
@@ -71,14 +96,14 @@ clicked = None
 for col, example in zip(cols, EXAMPLES[industry]):
     if col.button(example, width="stretch"):
         clicked = example
-question = st.chat_input("Votre question…") or clicked
+question = st.chat_input(tr("Votre question…", "Your question…")) or clicked
 
 if question:
     if st.session_state.asked >= MAX_QUESTIONS:
-        st.warning("Limite de questions atteinte pour cette session de démonstration.")
+        st.warning(tr("Limite de questions atteinte pour cette session de démonstration.", "Question limit reached for this demo session."))
     else:
         st.session_state.asked += 1
-        with st.spinner("L'analyste réfléchit…"):
+        with st.spinner(tr("L'analyste réfléchit…", "The analyst is thinking…")):
             try:
                 answer = ask(warehouse(), question, industry)
                 summarize(answer)
@@ -90,7 +115,7 @@ for industry_of_answer, answer in st.session_state.history:
     with st.container(border=True):
         st.markdown(f"**{answer.question}**  ·  {INDUSTRIES[industry_of_answer]}")
         if answer.error:
-            st.error(f"Je n'ai pas pu répondre : {answer.error}")
+            st.error(tr("Je n'ai pas pu répondre : ", "I couldn't answer: ") + answer.error)
         else:
             if answer.answer:
                 st.markdown(f"#### {answer.answer}")
@@ -103,13 +128,15 @@ for industry_of_answer, answer in st.session_state.history:
                 st.altair_chart(chart(data, spec["type"], x, y), width="stretch")
             if len(data) == 1 and len(data.columns) == 1:
                 value = data.iloc[0, 0]
-                st.metric(label(data.columns[0]), f"{value:,}".replace(",", " ") if isinstance(value, (int, float)) else str(value))
+                st.metric(label(data.columns[0]), (f"{value:,}" if EN else f"{value:,}".replace(",", " ")) if isinstance(value, (int, float)) else str(value))
             else:
-                with st.expander("Voir le tableau", expanded=len(data) <= 12):
+                with st.expander(tr("Voir le tableau", "Show the table"), expanded=len(data) <= 12):
                     st.dataframe(data, hide_index=True, width="stretch")
-        with st.expander("Voir la requête SQL"):
+        with st.expander(tr("Voir la requête SQL", "Show the SQL query")):
             st.code(answer.sql, language="sql")
 
 st.divider()
-st.caption("Garde-fous : lecture seule, tables Gold uniquement, une requête à la fois, 500 lignes au plus, "
-           "aucun accès aux fichiers ni au réseau. Code : github.com/raskel00/pulse")
+st.caption(tr("Garde-fous : lecture seule, tables Gold uniquement, une requête à la fois, 500 lignes au plus, "
+              "aucun accès aux fichiers ni au réseau. Code : github.com/raskel00/pulse",
+              "Guardrails: read-only, Gold tables only, one query at a time, 500 rows max, "
+              "no file or network access. Code: github.com/raskel00/pulse"))
