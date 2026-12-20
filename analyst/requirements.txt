@@ -1,4 +1,4 @@
 duckdb==2.0.1
 pandas
 pyyaml
-streamlit
+streamlit>=1.50

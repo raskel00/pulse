@@ -33,3 +33,31 @@ def test_skips_thought_parts(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr(llm.urllib.request, "urlopen", lambda request, timeout: _ok('{"sql": "select 2"}'))
     assert llm.generate_json("q")["sql"] == "select 2"
+
+
+def test_summary_uses_the_actual_result():
+    import pandas as pd
+    from pulse_analyst.agent import Answer, summarize
+
+    seen = []
+
+    def fake_llm(prompt):
+        seen.append(prompt)
+        return {"answer": "C'est le canal WhatsApp, avec 15,5 % d'échecs."}
+
+    answer = Answer(question="Quel canal échoue le plus ?", data=pd.DataFrame({"canal": ["WhatsApp", "Site"], "taux": [15.5, 12.0]}))
+    assert summarize(answer, llm=fake_llm).startswith("C'est le canal WhatsApp")
+    assert "WhatsApp,15.5" in seen[0]
+
+
+def test_summary_falls_back_without_model():
+    import pandas as pd
+    from pulse_analyst.agent import Answer, summarize
+    from pulse_analyst.llm import LLMError
+
+    def broken(prompt):
+        raise LLMError("quota")
+
+    answer = Answer(question="Combien ?", data=pd.DataFrame({"nombre_total": [42]}))
+    assert summarize(answer, llm=broken) == "Nombre total : 42"
+    assert summarize(Answer(question="?", data=pd.DataFrame({"a": []})), llm=broken).startswith("Aucune donnée")
