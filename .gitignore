@@ -1,0 +1,14 @@
+# Données générées et entrepôt local : tout se reconstruit avec `python -m pulse ...`
+data/
+dashboard/data/
+transform/target/
+transform/logs/
+transform/dbt_packages/
+logs/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.dlt/secrets.toml
+transform/.user.yml

@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Clients, dernière version connue.
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: industry
+        data_tests: [not_null]
+
+  - name: stg_offerings
+    description: Offres (produits, chambres, services), dernière version connue.
+    columns:
+      - name: offering_key
+        data_tests: [unique, not_null]
+      - name: unit_price
+        data_tests:
+          - not_null
+          - non_negative
+
+  - name: stg_transactions_checked
+    description: Transactions typées et dédoublonnées, y compris celles rejetées.
+    columns:
+      - name: transaction_key
+        data_tests: [unique, not_null]
+
+  - name: stg_transactions
+    description: Transactions valides.
+    columns:
+      - name: transaction_key
+        data_tests: [unique, not_null]
+      - name: amount
+        data_tests: [non_negative]
+      - name: customer_key
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_key
+
+  - name: stg_feedback
+    description: Retours clients valides.
+    columns:
+      - name: feedback_key
+        data_tests: [unique, not_null]
+      - name: rating
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+
+  - name: quarantine
+    description: Lignes rejetées par les règles de qualité, avec leur raison.

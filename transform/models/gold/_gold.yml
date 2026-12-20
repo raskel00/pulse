@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: Clients historisés (SCD2), une ligne par version.
+    columns:
+      - name: version_key
+        data_tests: [unique, not_null]
+
+  - name: dim_offerings
+    description: Offres historisées (SCD2), une ligne par version de prix.
+    columns:
+      - name: version_key
+        data_tests: [unique, not_null]
+
+  - name: fct_transactions
+    description: Transactions valides, incrémentales.
+    columns:
+      - name: transaction_key
+        data_tests: [unique, not_null]
+      - name: amount
+        data_tests: [not_null, non_negative]
+
+  - name: fct_feedback
+    description: Avis clients avec le segment du client au moment de l'avis.
+    columns:
+      - name: feedback_key
+        data_tests: [unique, not_null]
+
+  - name: mart_daily_kpis
+    description: Indicateurs quotidiens par industrie.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [industry, day]

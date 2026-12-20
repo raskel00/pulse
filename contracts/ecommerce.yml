@@ -1,0 +1,51 @@
+# Contrat de données : e-commerce
+# Relie les colonnes « natives » des exports d'une boutique en ligne
+# aux quatre briques communes de Pulse.
+industry: ecommerce
+display_name: E-commerce
+currency: NGN
+language: fr
+
+entities:
+  customers:
+    file: clients.csv
+    primary_key: customer_id
+    columns:
+      customer_id: id_client
+      customer_name: nom_complet
+      city: ville
+      segment: type_client
+      signed_up_at: date_inscription
+
+  offerings:
+    file: catalogue.csv
+    primary_key: offering_id
+    columns:
+      offering_id: sku
+      offering_name: nom_produit
+      category: categorie
+      unit_price: prix_catalogue
+
+  transactions:
+    file: commandes.csv
+    primary_key: transaction_id
+    columns:
+      transaction_id: num_commande
+      customer_id: id_client
+      offering_id: sku
+      transacted_at: date_commande
+      quantity: quantite
+      amount: montant_total
+      channel: canal
+      status: statut
+
+  feedback:
+    file: avis.csv
+    primary_key: feedback_id
+    columns:
+      feedback_id: id_avis
+      transaction_id: num_commande
+      customer_id: id_client
+      submitted_at: date_avis
+      rating: note
+      comment: commentaire

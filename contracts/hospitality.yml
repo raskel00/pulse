@@ -1,0 +1,50 @@
+# Contrat de données : hôtellerie
+# Même modèle commun, colonnes natives d'un logiciel de réservation hôtelière.
+industry: hospitality
+display_name: Hôtellerie
+currency: EUR
+language: en
+
+entities:
+  customers:
+    file: guests.csv
+    primary_key: customer_id
+    columns:
+      customer_id: guest_id
+      customer_name: guest_name
+      city: home_city
+      segment: loyalty_tier
+      signed_up_at: profile_created
+
+  offerings:
+    file: rooms.csv
+    primary_key: offering_id
+    columns:
+      offering_id: room_type_code
+      offering_name: room_type
+      category: property
+      unit_price: nightly_rate
+
+  transactions:
+    file: bookings.csv
+    primary_key: transaction_id
+    columns:
+      transaction_id: booking_ref
+      customer_id: guest_id
+      offering_id: room_type_code
+      transacted_at: booked_at
+      quantity: nights
+      amount: total_price
+      channel: booking_channel
+      status: booking_status
+
+  feedback:
+    file: reviews.csv
+    primary_key: feedback_id
+    columns:
+      feedback_id: review_id
+      transaction_id: booking_ref
+      customer_id: guest_id
+      submitted_at: reviewed_at
+      rating: score
+      comment: review_text

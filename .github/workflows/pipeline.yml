@@ -1,0 +1,67 @@
+name: Pipeline quotidien
+
+# Chaque nuit : génère les données d'hier, les charge, les transforme, les teste
+# et publie le tableau de bord. Aussi lancé à chaque modification de main
+# et sur chaque pull request (sans publication).
+on:
+  schedule:
+    - cron: "30 4 * * *"   # 5 h 30, heure de Lagos
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Les données ne dépendent que des dates : on reconstruit tout depuis cette date.
+  PULSE_HISTORY_START: "2026-08-01"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Tests unitaires
+        run: python -m pytest -q tests
+
+      - name: Génération (un jour sur sept avec erreurs injectées)
+        run: python -m pulse generate --start "$PULSE_HISTORY_START" --chaos-every 7
+
+      - name: Ingestion (landing -> Bronze)
+        run: python -m pulse ingest
+
+      - name: Transformation et tests de qualité (dbt build)
+        run: python -m pulse transform
+
+      - name: Export du tableau de bord
+        run: python -m pulse export
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard
+
+  deploy:
+    # GitHub Pages gratuit demande un dépôt public : la publication attend que le dépôt le soit.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event.repository.visibility == 'public'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
