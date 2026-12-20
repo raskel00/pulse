@@ -82,7 +82,7 @@ Le run quotidien complet : `python -m pulse daily`.
 - [x] Étape 1 : socle (génération, ingestion, dbt, tests, tableau de bord, CI)
 - [ ] Étape 2 : MotherDuck, orchestration Dagster, alertes en cas d'échec
 - [x] Étape 3a : IA sur les avis (thème, sentiment, précision mesurée)
-- [x] Étape 3b : analyste qui répond aux questions en français ([`analyst/`](analyst/), text-to-SQL avec garde-fous et 30 questions d'évaluation)
+- [x] Étape 3b : analyste qui répond aux questions en français ([`analyst/`](analyst/), text-to-SQL avec garde-fous, en ligne sur [pulse-analyst.streamlit.app](https://pulse-analyst.streamlit.app)) : **29 questions justes sur 30 (96,7 %)**, mesuré chaque dimanche
 - [ ] Étape 4 : import CSV assisté par IA, page d'accueil, vidéo de démo
 
 ## Stack
