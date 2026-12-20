@@ -23,6 +23,9 @@ concurrency:
 env:
   # Les données ne dépendent que des dates : on reconstruit tout depuis cette date.
   PULSE_HISTORY_START: "2026-08-01"
+  # Les étapes de l'analyste IA ne tournent que si les secrets sont configurés.
+  HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
+  HAS_HF: ${{ secrets.HF_TOKEN != '' }}
 
 jobs:
   build:
@@ -53,12 +56,59 @@ jobs:
       - name: Transformation, IA sur les avis et tests de qualité
         run: python -m pulse transform
 
+      - name: Adresse de l'analyste IA
+        if: env.HAS_HF == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          pip install -q huggingface_hub
+          name=$(python -c "from huggingface_hub import HfApi; print(HfApi().whoami()['name'])")
+          echo "PULSE_ANALYST_URL=https://${name,,}-pulse-analyst.hf.space" >> "$GITHUB_ENV"
+
       - name: Export du tableau de bord
         run: python -m pulse export
+
+      - name: Évaluation de l'analyste IA (30 questions)
+        if: env.HAS_GEMINI == 'true' && github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        working-directory: analyst
+        run: python evaluate.py --source ../dashboard/data/gold --output ../dashboard/data/analyst_eval.json
+
+      - name: Test du harnais de l'analyste (réponses de référence)
+        working-directory: analyst
+        run: python evaluate.py --source ../dashboard/data/gold --oracle
 
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dashboard
+
+  analyst:
+    # Publie l'analyste sur Hugging Face Spaces quand son code change.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: changes
+        with:
+          filters: |
+            analyst:
+              - 'analyst/**'
+      - uses: actions/setup-python@v5
+        if: steps.changes.outputs.analyst == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          python-version: "3.12"
+      - name: Publication sur Hugging Face
+        if: (steps.changes.outputs.analyst == 'true' || github.event_name == 'workflow_dispatch') && env.HAS_HF == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pip install -q huggingface_hub
+          python analyst/deploy_space.py
 
   deploy:
     # GitHub Pages gratuit demande un dépôt public : la publication attend que le dépôt le soit.

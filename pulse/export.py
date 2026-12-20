@@ -77,6 +77,7 @@ def export(output: Path = OUTPUT) -> Path:
     payload: dict = {
         "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "quality": _quality_summary(),
+        "analyst_url": os.getenv("PULSE_ANALYST_URL"),
         "industries": {},
     }
 
@@ -163,4 +164,15 @@ def export(output: Path = OUTPUT) -> Path:
 
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    # Les tables Gold, publiées en Parquet avec le site : l'analyste IA les télécharge au démarrage.
+    gold_dir = output.parent / "gold"
+    gold_dir.mkdir(exist_ok=True)
+    for table in GOLD_TABLES:
+        con.execute(f"copy gold.{table} to '{gold_dir / table}.parquet' (format parquet, compression zstd)")
+    con.close()
     return output
+
+
+# Tables exposées à l'analyste IA : rien d'autre ne lui est accessible.
+GOLD_TABLES = ["fct_transactions", "fct_feedback", "dim_customers", "dim_offerings", "mart_daily_kpis", "mart_feedback_themes"]

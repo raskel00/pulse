@@ -1,0 +1,107 @@
+# Jeu d'évaluation de l'analyste : 30 questions et leur requête de référence.
+# Une réponse est juste si elle renvoie les mêmes valeurs que la référence
+# (noms et ordre des colonnes ignorés, nombres arrondis à 1 décimale).
+
+ecommerce:
+  - question: Quel est le chiffre d'affaires total des 30 derniers jours ?
+    sql: |
+      select round(sum(amount), 2) from fct_transactions
+      where industry = 'ecommerce' and is_completed
+        and transaction_date > (select max(transaction_date) from fct_transactions where industry = 'ecommerce') - interval 30 day
+  - question: Combien de transactions au total depuis le début ?
+    sql: select count(*) from fct_transactions where industry = 'ecommerce'
+  - question: Quelle catégorie rapporte le plus de chiffre d'affaires depuis le début ?
+    sql: |
+      select category from fct_transactions where industry = 'ecommerce' and is_completed
+      group by 1 order by sum(amount) desc limit 1
+  - question: Quel est le chiffre d'affaires par canal de vente depuis le début ?
+    sql: |
+      select channel, round(sum(amount), 2) from fct_transactions
+      where industry = 'ecommerce' and is_completed group by 1
+  - question: Quel est le panier moyen des transactions réussies ?
+    sql: select round(avg(amount), 2) from fct_transactions where industry = 'ecommerce' and is_completed
+  - question: Quel canal a le taux d'échec le plus élevé ?
+    sql: |
+      select channel from fct_transactions where industry = 'ecommerce'
+      group by 1 order by avg(case when is_completed then 0 else 1 end) desc limit 1
+  - question: Combien de clients avons-nous aujourd'hui ?
+    sql: select count(*) from dim_customers where industry = 'ecommerce' and is_current
+  - question: Combien de clients par ville ?
+    sql: select city, count(*) from dim_customers where industry = 'ecommerce' and is_current group by 1
+  - question: Quelle est la note moyenne des avis ?
+    sql: select round(avg(rating), 2) from fct_feedback where industry = 'ecommerce'
+  - question: Combien d'avis négatifs par thème ?
+    sql: |
+      select theme, count(*) from fct_feedback
+      where industry = 'ecommerce' and sentiment = 'negative' group by 1
+  - question: Quel thème a le plus d'avis négatifs ?
+    sql: |
+      select theme from fct_feedback where industry = 'ecommerce' and sentiment = 'negative'
+      group by 1 order by count(*) desc limit 1
+  - question: Quels sont les 3 produits qui rapportent le plus ?
+    sql: |
+      select offering_name from fct_transactions where industry = 'ecommerce' and is_completed
+      group by 1 order by sum(amount) desc limit 3
+  - question: Combien de clients ont changé de segment au moins une fois ?
+    sql: |
+      select count(*) from (select customer_key from dim_customers where industry = 'ecommerce'
+      group by 1 having count(*) > 1)
+  - question: Quel jour a eu le plus gros chiffre d'affaires ?
+    sql: |
+      select day from mart_daily_kpis where industry = 'ecommerce' order by revenue desc limit 1
+  - question: Quelle est la note moyenne par segment de client au moment de l'avis ?
+    sql: |
+      select customer_segment_at_feedback, round(avg(rating), 2) from fct_feedback
+      where industry = 'ecommerce' group by 1
+
+hospitality:
+  - question: What is the total revenue over the last 30 days?
+    sql: |
+      select round(sum(amount), 2) from fct_transactions
+      where industry = 'hospitality' and is_completed
+        and transaction_date > (select max(transaction_date) from fct_transactions where industry = 'hospitality') - interval 30 day
+  - question: How many bookings in total?
+    sql: select count(*) from fct_transactions where industry = 'hospitality'
+  - question: Which property brings in the most revenue?
+    sql: |
+      select category from fct_transactions where industry = 'hospitality' and is_completed
+      group by 1 order by sum(amount) desc limit 1
+  - question: Quel est le chiffre d'affaires par hôtel ?
+    sql: |
+      select category, round(sum(amount), 2) from fct_transactions
+      where industry = 'hospitality' and is_completed group by 1
+  - question: What is the cancellation rate by booking channel?
+    sql: |
+      select channel, round(100.0 * avg(case when status = 'Cancelled' then 1 else 0 end), 1)
+      from fct_transactions where industry = 'hospitality' group by 1
+  - question: What is the average number of nights per booking?
+    sql: select round(avg(quantity), 2) from fct_transactions where industry = 'hospitality'
+  - question: How many guests do we have per loyalty tier today?
+    sql: select segment, count(*) from dim_customers where industry = 'hospitality' and is_current group by 1
+  - question: What is the average review score?
+    sql: select round(avg(rating), 2) from fct_feedback where industry = 'hospitality'
+  - question: Which theme gets the most negative reviews?
+    sql: |
+      select theme from fct_feedback where industry = 'hospitality' and sentiment = 'negative'
+      group by 1 order by count(*) desc limit 1
+  - question: Combien d'avis positifs et négatifs au total ?
+    sql: |
+      select sentiment, count(*) from fct_feedback
+      where industry = 'hospitality' and sentiment in ('positive', 'negative') group by 1
+  - question: Which room type has the highest average booking value?
+    sql: |
+      select offering_name from fct_transactions where industry = 'hospitality' and is_completed
+      group by 1 order by avg(amount) desc limit 1
+  - question: How many bookings were made on the most recent day?
+    sql: |
+      select count(*) from fct_transactions where industry = 'hospitality'
+        and transaction_date = (select max(transaction_date) from fct_transactions where industry = 'hospitality')
+  - question: Quelle ville compte le plus de clients ?
+    sql: |
+      select city from dim_customers where industry = 'hospitality' and is_current
+      group by 1 order by count(*) desc limit 1
+  - question: How many no-shows in total?
+    sql: select count(*) from fct_transactions where industry = 'hospitality' and status = 'No show'
+  - question: What is the current nightly rate of each room type?
+    sql: |
+      select offering_name, category, unit_price from dim_offerings where industry = 'hospitality' and is_current

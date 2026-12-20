@@ -201,10 +201,10 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<":
 const sum = (rows, f) => rows.reduce((t, r) => t + (typeof f === "function" ? f(r) : (r[f] || 0)), 0);
 const dec = (v, n = 2) => v.toFixed(n).replace(".", ",");
 
-const TABS = [["overview", "Vue d'ensemble"], ["customers", "Clients"], ["reviews", "Avis"], ["quality", "Qualité"], ["how", "Comment ça marche"]];
+const TABS = [["overview", "Vue d'ensemble"], ["customers", "Clients"], ["reviews", "Avis"], ["analyst", "Analyste IA"], ["quality", "Qualité"], ["how", "Comment ça marche"]];
 const PERIODS = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
 const state = { industry: null, tab: "overview", period: 30, stars: "all", theme: "all" };
-let data;
+let data, analystEval = null;
 const cur = () => data.industries[state.industry];
 
 function money(value, compact = true) {
@@ -555,6 +555,37 @@ function pageHow() {
     </section>`;
 }
 
+function pageAnalyst() {
+  const url = data.analyst_url, ev = analystEval;
+  const examples = state.industry === "hospitality"
+    ? ["Quel hôtel rapporte le plus ?", "What is the cancellation rate by booking channel?", "Which theme gets the most negative reviews?"]
+    : ["Quel canal a le taux d'échec le plus élevé ?", "Combien d'avis négatifs par thème ?", "Chiffre d'affaires par jour sur les 60 derniers jours"];
+  $("app").innerHTML = `
+    <section class="row r-2-1">
+      <div class="card">
+        <h3>Posez votre question, l'IA écrit le SQL <span class="ai-badge">IA</span></h3>
+        <p class="note">En français ou en anglais. L'analyste traduit la question en requête SQL, Pulse la vérifie, l'exécute sur les tables Gold et montre le résultat avec la requête.</p>
+        <p style="margin:0 0 8px">Exemples :</p>
+        <ul style="margin:0 0 14px;padding-left:18px">${examples.map(q => `<li>${esc(q)}</li>`).join("")}</ul>
+        ${url ? `<a class="link-btn" style="display:inline-block;background:var(--series);color:#fff;border:0;padding:9px 16px;text-decoration:none" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir l'analyste dans un nouvel onglet →</a>`
+              : `<p class="note">L'analyste est en cours de mise en ligne.</p>`}
+      </div>
+      <div class="card">
+        <h3>Précision mesurée</h3>
+        ${ev ? `<p class="note">Sur ${ev.questions} questions avec réponse de référence</p>
+          <div class="big-metric">${fmtPct.format(ev.accuracy)}</div><div class="muted" style="font-size:13px">bonnes réponses (${ev.correct} sur ${ev.questions})</div>
+          <p class="note" style="margin-top:10px">Évaluation du ${fmtDate.format(new Date(ev.evaluated_at))}</p>`
+          : `<p class="note">La mesure sur 30 questions sera publiée après le premier passage de l'analyste.</p>`}
+        <h3 style="margin-top:14px">Garde-fous</h3>
+        <ul class="note" style="padding-left:18px;margin-top:6px">
+          <li>Lecture seule, une requête à la fois</li><li>Tables Gold uniquement, 500 lignes au plus</li>
+          <li>Aucun accès aux fichiers ni au réseau</li><li>Erreur SQL corrigée automatiquement une fois</li></ul>
+      </div>
+    </section>
+    ${url ? `<section class="card" style="padding:0;overflow:hidden"><iframe src="${esc(url)}?embed=true" title="Analyste IA de Pulse"
+        style="width:100%;height:780px;border:0;display:block" loading="lazy"></iframe></section>` : ""}`;
+}
+
 function downloadCsv(rows) {
   const header = ["jour", "chiffre_affaires", "transactions", "transactions_reussies", "panier_moyen", "note_moyenne"];
   const lines = rows.map(r => [r.day, r.revenue, r.transactions, r.completed_transactions, r.average_order_value, r.avg_rating ?? ""].join(","));
@@ -564,14 +595,14 @@ function downloadCsv(rows) {
 }
 
 // ============================================================ navigation
-const PAGES = { overview: pageOverview, customers: pageCustomers, reviews: pageReviews, quality: pageQuality, how: pageHow };
+const PAGES = { overview: pageOverview, customers: pageCustomers, reviews: pageReviews, analyst: pageAnalyst, quality: pageQuality, how: pageHow };
 function render() {
   const d = cur();
   $("hero-sub").textContent = `${d.display_name} · données à jour au ${fmtDate.format(new Date(d.last_day))} · montants en ${d.currency}`;
   document.querySelectorAll("#industry-switch button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.industry));
   document.querySelectorAll("#period-switch button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === state.period));
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === state.tab));
-  $("period-switch").hidden = state.tab === "quality" || state.tab === "how";
+  $("period-switch").hidden = ["quality", "how", "analyst"].includes(state.tab);
   insights();
   PAGES[state.tab]();
   history.replaceState(null, "", `#${state.industry}/${state.tab}/${state.period}`);
@@ -591,6 +622,7 @@ $("theme").onclick = () => {
   document.documentElement.dataset.theme = next; localStorage.setItem("pulse-theme", next);
 };
 
+fetch("data/analyst_eval.json").then(r => r.ok ? r.json() : null).then(j => { analystEval = j; if (data && state.tab === "analyst") render(); }).catch(() => {});
 fetch("data/pulse.json").then(r => r.json()).then(json => {
   data = json;
   const names = Object.keys(data.industries);
