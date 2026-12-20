@@ -19,6 +19,7 @@ Pulse est une plateforme de données de bout en bout : ingestion, entrepôt, mod
 | SCD2 reconstructible | [`macros/scd2.sql`](transform/macros/scd2.sql) : historique rebâti depuis le journal Bronze, donc idempotent même sur un rechargement complet |
 | IA appliquée et évaluée | [`pulse/enrich.py`](pulse/enrich.py) : un modèle multilingue gratuit lit chaque avis (thème, sentiment), sans clé d'API ni envoi de données. [`pulse/evaluate.py`](pulse/evaluate.py) mesure sa précision et bloque le pipeline sous 80 % |
 | Qualité des données | 31 tests dbt, une table [`quarantine`](transform/models/silver/quarantine.sql) qui garde chaque ligne rejetée avec sa raison |
+| Entrepôt cloud et alertes | [`pulse/databricks.py`](pulse/databricks.py) publie les tables Gold en tables Delta dans Databricks (Unity Catalog) ; un échec ouvre un ticket GitHub, refermé automatiquement au passage suivant réussi |
 | Tests et CI/CD | [`tests/`](tests/) et [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) : tout le pipeline tourne à chaque modification et chaque nuit |
 | Restitution | [`dashboard/`](dashboard/) : site statique, publié gratuitement, qui ne s'endort jamais |
 
@@ -82,7 +83,7 @@ Le run quotidien complet : `python -m pulse daily`.
 ## Feuille de route
 
 - [x] Étape 1 : socle (génération, ingestion, dbt, tests, tableau de bord, CI)
-- [ ] Étape 2 : MotherDuck, orchestration Dagster, alertes en cas d'échec
+- [x] Étape 2 : entrepôt en ligne **Databricks** (tables Gold publiées chaque nuit en tables Delta dans Unity Catalog, nombre de lignes vérifié : [`pulse/databricks.py`](pulse/databricks.py)) et **alerte** en cas d'échec (ticket GitHub ouvert, puis fermé tout seul au retour au vert)
 - [x] Étape 3a : IA sur les avis (thème, sentiment, précision mesurée)
 - [x] Étape 3b : analyste qui répond aux questions en français ([`analyst/`](analyst/), text-to-SQL avec garde-fous, en ligne sur [pulse-analyst.streamlit.app](https://pulse-analyst.streamlit.app)) : **29 questions justes sur 30 (96,7 %)**, mesuré chaque dimanche
 - [x] Étape 4a : **« Vos données »** : un visiteur dépose l'export CSV de ses ventes et obtient son tableau de bord ; colonnes, séparateur, dates et nombres détectés automatiquement, tout reste dans le navigateur ([essayer](https://raskel00.github.io/pulse/#ecommerce/import/30))
@@ -90,4 +91,4 @@ Le run quotidien complet : `python -m pulse daily`.
 
 ## Stack
 
-Python · dlt · DuckDB · dbt-core · fastembed (IA locale) · GitHub Actions · HTML/SVG statique. Tout est gratuit et open source.
+Python · dlt · DuckDB · dbt-core · Databricks (Delta Lake, Unity Catalog) · fastembed (IA locale) · Gemini · Streamlit · GitHub Actions · HTML/SVG statique. Tout est gratuit et open source.

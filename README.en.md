@@ -23,6 +23,7 @@ Pulse is an end-to-end data platform: ingestion, warehouse, Bronze / Silver / Go
 | Text-to-SQL analyst | [`analyst/`](analyst/): Gemini writes the SQL, a guard allows only one read-only query on Gold tables, the answer is stated in one sentence with the real numbers. **29 of 30 reference questions answered correctly (96.7%)**, measured every Sunday |
 | Self-service CSV import | The **Your data** tab: a visitor drops their sales export and gets their own dashboard. Columns, separator, date and number formats are detected automatically; the file never leaves the browser |
 | Data quality | 31 dbt tests, plus a [`quarantine`](transform/models/silver/quarantine.sql) table that keeps every rejected row with its reason |
+| Cloud warehouse and alerting | [`pulse/databricks.py`](pulse/databricks.py) publishes the Gold tables as Delta tables in Databricks (Unity Catalog) and checks row counts; a failed run opens a GitHub issue, closed automatically by the next green run |
 | Tests and CI/CD | [`tests/`](tests/) and [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml): the whole pipeline runs on every change and every night |
 | Delivery | [`dashboard/`](dashboard/): a static site in English and French, published for free, that never sleeps |
 
@@ -85,4 +86,4 @@ The full daily run: `python -m pulse daily`.
 
 ## Stack
 
-Python · dlt · DuckDB · dbt-core · fastembed (local AI) · Gemini (text-to-SQL) · Streamlit · GitHub Actions · static HTML/SVG. Everything is free and open source.
+Python · dlt · DuckDB · dbt-core · Databricks (Delta Lake, Unity Catalog) · fastembed (local AI) · Gemini (text-to-SQL) · Streamlit · GitHub Actions · static HTML/SVG. Everything is free and open source.

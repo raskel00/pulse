@@ -5,6 +5,7 @@
     python -m pulse ingest                      # landing -> bronze
     python -m pulse export                      # gold -> dashboard/data/pulse.json
     python -m pulse daily                       # generate (hier) + ingest + dbt build + export
+    python -m pulse publish                     # tables Gold -> Databricks (Delta, Unity Catalog)
 """
 from __future__ import annotations
 
@@ -64,6 +65,22 @@ def cmd_export(_: argparse.Namespace) -> None:
     print("Tableau de bord mis à jour :", export())
 
 
+def cmd_publish(args: argparse.Namespace) -> None:
+    import json
+    import os
+
+    from pulse.databricks import publish
+
+    if not (os.getenv("DATABRICKS_HOST") and os.getenv("DATABRICKS_TOKEN")):
+        sys.exit("DATABRICKS_HOST et DATABRICKS_TOKEN ne sont pas configurés.")
+    gold = Path(args.gold)
+    summary = publish(gold)
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(summary, indent=1, ensure_ascii=False))
+    print(f"{len(summary['tables'])} tables publiées dans Databricks.")
+
+
 def cmd_daily(args: argparse.Namespace) -> None:
     args.days, args.start, args.end = 1, None, None
     cmd_generate(args)
@@ -93,6 +110,11 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("enrich", help="Sentiment et thème des avis, puis mesure de précision").set_defaults(func=cmd_enrich)
 
     sub.add_parser("export", help="Exporte Gold vers le tableau de bord").set_defaults(func=cmd_export)
+
+    pub = sub.add_parser("publish", help="Publie les tables Gold dans Databricks (tables Delta)")
+    pub.add_argument("--gold", default="dashboard/data/gold")
+    pub.add_argument("--output", default="dashboard/data/warehouse.json")
+    pub.set_defaults(func=cmd_publish)
 
     daily = sub.add_parser("daily", help="Le run quotidien complet")
     daily.add_argument("--industry", default="all")

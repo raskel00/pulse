@@ -240,7 +240,7 @@ const TABS = [["overview", tr("Vue d'ensemble", "Overview")], ["customers", tr("
   ["analyst", tr("Analyste IA", "AI analyst")], ["import", tr("Vos données", "Your data")], ["quality", tr("Qualité", "Quality")], ["how", tr("Comment ça marche", "How it works")]];
 const PERIODS = [[7, tr("7 jours", "7 days")], [30, tr("30 jours", "30 days")], [90, tr("90 jours", "90 days")]];
 const state = { industry: null, tab: "overview", period: 30, stars: "all", theme: "all" };
-let data, analystEval = null;
+let data, analystEval = null, warehouse = null;
 const cur = () => data.industries[state.industry];
 
 function money(value, compact = true) {
@@ -552,6 +552,14 @@ function pageQuality() {
         <p class="note" style="margin-top:10px">${tr("Un jour sur sept, des erreurs sont injectées volontairement dans les données de démonstration pour prouver que les contrôles les arrêtent.", "One day in seven, errors are injected on purpose into the demo data to prove the checks catch them.")}</p>
       </div>
     </section>
+    ${warehouse ? `<section class="card" style="margin-bottom:12px">
+      <div class="card-head"><div><h3>${tr("Entrepôt en ligne : ", "Cloud warehouse: ")}${esc(warehouse.platform)}</h3>
+        <p class="note">${tr(`Chaque nuit, les tables Gold sont publiées en tables ${esc(warehouse.format)} dans ${esc(warehouse.catalog)}, et leur nombre de lignes est vérifié. Dernière publication : `,
+          `Every night the Gold tables are published as ${esc(warehouse.format)} tables in ${esc(warehouse.catalog)}, and their row counts are checked. Last published: `)}${fmtDate.format(new Date(warehouse.published_at))}</p></div>
+        <span class="tag" style="margin:0"><span class="s" style="background:var(--good)"></span>${tr("Synchronisé", "In sync")}</span></div>
+      <table><thead><tr><th>${tr("Table", "Table")}</th><th class="num">${tr("Lignes", "Rows")}</th></tr></thead><tbody>
+        ${warehouse.tables.map(t => `<tr><td><code>${esc(t.table)}</code></td><td class="num">${fmtInt.format(t.rows)}</td></tr>`).join("")}</tbody></table>
+    </section>` : ""}
     <section class="card">
       <h3>${tr("Les contrôles appliqués chaque nuit", "Checks applied every night")}</h3><p class="note">${tr("Si un contrôle bloquant échoue, rien n'est publié : le tableau garde les derniers chiffres fiables.", "If a blocking check fails, nothing is published: the dashboard keeps the last reliable numbers.")}</p>
       <table><thead><tr><th>${tr("Contrôle", "Check")}</th><th>${tr("Ce qu'il garantit", "What it guarantees")}</th></tr></thead><tbody>
@@ -560,7 +568,8 @@ function pageQuality() {
            [tr("Règles métier", "Business rules"), tr("Montant positif, quantité valide, note entre 1 et 5, client et produit connus.", "Positive amount, valid quantity, rating between 1 and 5, known customer and product.")],
            [tr("Unicité et présence", "Uniqueness and presence"), tr("Chaque identifiant est présent et unique, à chaque étape.", "Every id is present and unique, at every stage.")],
            [tr("Historique (SCD2)", "History (SCD2)"), tr("Les changements de segment ou de prix sont gardés avec leurs dates, sans écraser le passé.", "Segment and price changes are kept with their dates, without overwriting the past.")],
-           [tr("Fraîcheur", "Freshness"), tr("Une alerte se déclenche si aucune donnée n'est arrivée depuis 36 heures.", "An alert fires if no data has arrived for 36 hours.")]]
+           [tr("Fraîcheur", "Freshness"), tr("Une alerte se déclenche si aucune donnée n'est arrivée depuis 36 heures.", "An alert fires if no data has arrived for 36 hours.")],
+           [tr("Alerte en cas d'échec", "Failure alert"), tr("Si le pipeline échoue, un ticket GitHub s'ouvre (e-mail et mobile) ; il se ferme tout seul au retour au vert.", "If the pipeline fails, a GitHub issue opens (email and mobile); it closes itself once the run is green again.")]]
           .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}
       </tbody></table>
     </section>`;
@@ -593,7 +602,7 @@ function pageHow() {
     </section>
     <section class="card">
       <h3>${tr("Technologies", "Tech stack")}</h3><p class="note">${tr("Toutes gratuites et open source", "All free and open source")}</p>
-      ${["Python", "dlt", "DuckDB", "MotherDuck", "dbt-core", "SQL", tr("IA multilingue locale (fastembed)", "Local multilingual AI (fastembed)"), "Gemini (text-to-SQL)", "Streamlit", "GitHub Actions", "GitHub Pages", "HTML / SVG"].map(t => `<span class="pill">${t}</span>`).join("")}
+      ${["Python", "dlt", "DuckDB", "dbt-core", "Databricks (Delta Lake, Unity Catalog)", "SQL", tr("IA multilingue locale (fastembed)", "Local multilingual AI (fastembed)"), "Gemini (text-to-SQL)", "Streamlit", "GitHub Actions", "GitHub Pages", "HTML / SVG"].map(t => `<span class="pill">${t}</span>`).join("")}
       <p style="margin:8px 0 0"><a href="https://github.com/raskel00/pulse" target="_blank" rel="noopener">${tr("Voir le code source sur GitHub →", "See the source code on GitHub →")}</a></p>
     </section>`;
 }
@@ -967,6 +976,7 @@ $("theme").onclick = () => {
   document.documentElement.dataset.theme = next; localStorage.setItem("pulse-theme", next);
 };
 
+fetch("data/warehouse.json").then(r => r.ok ? r.json() : null).then(j => { warehouse = j; if (data && state.tab === "quality") render(); }).catch(() => {});
 fetch("data/analyst_eval.json").then(r => r.ok ? r.json() : null).then(j => { analystEval = j; if (data && state.tab === "analyst") render(); }).catch(() => {});
 fetch("data/pulse.json").then(r => r.json()).then(json => {
   data = json;

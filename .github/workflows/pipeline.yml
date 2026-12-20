@@ -30,12 +30,15 @@ env:
   PULSE_HISTORY_START: "2026-08-01"
   # Les étapes de l'analyste IA ne tournent que si les secrets sont configurés.
   HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
+  HAS_DATABRICKS: ${{ secrets.DATABRICKS_HOST != '' && secrets.DATABRICKS_TOKEN != '' }}
   # Analyste hébergé gratuitement sur Streamlit Community Cloud (déployé depuis analyst/app.py).
   PULSE_ANALYST_URL: "https://pulse-analyst.streamlit.app"
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      databricks: ${{ steps.databricks.outcome }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -74,6 +77,19 @@ jobs:
           echo "IS_SUNDAY=$([ "$(date -u +%u)" = 7 ] && echo true || echo false)" >> "$GITHUB_ENV"
           # Reprend le dernier score publié de l'analyste, remplacé seulement par une nouvelle mesure complète.
           curl -fsS https://raskel00.github.io/pulse/data/analyst_eval.json -o dashboard/data/analyst_eval.json || true
+          curl -fsS https://raskel00.github.io/pulse/data/warehouse.json -o dashboard/data/warehouse.json || true
+
+      # Entrepôt en ligne : les tables Gold deviennent des tables Delta dans Databricks (Unity Catalog).
+      # Une panne de Databricks ne bloque pas le tableau de bord, mais déclenche l'alerte.
+      - name: Publication dans Databricks (tables Delta)
+        id: databricks
+        if: env.HAS_DATABRICKS == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: python -m pulse publish
 
       # Une fois par semaine (dimanche) ou à la demande : économise le quota gratuit du modèle,
       # partagé avec l'appli. Le dernier score reste publié entre deux mesures.
@@ -120,7 +136,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      FAILED: ${{ contains(needs.*.result, 'failure') }}
+      FAILED: ${{ contains(needs.*.result, 'failure') || needs.build.outputs.databricks == 'failure' }}
     steps:
       - name: Ouvrir, compléter ou fermer le ticket d'alerte
         run: |
@@ -128,6 +144,7 @@ jobs:
           open=$(gh issue list --label pipeline-failure --state open --json number --jq '.[0].number // empty')
           if [ "$FAILED" = "true" ]; then
             step=$(gh run view "$GITHUB_RUN_ID" --json jobs --jq '[.jobs[].steps[]? | select(.conclusion == "failure") | .name][0] // "inconnue"')
+            [ "${{ needs.build.outputs.databricks }}" = "failure" ] && [ "${{ needs.build.result }}" = "success" ] && step="Publication dans Databricks (tableau de bord publié quand même)"
             body=$(printf '%s\n\n%s\n\n%s\n%s\n' \
               "Le pipeline du $(date -u +%Y-%m-%d) a échoué à l'étape **${step}**." \
               "Rien n'a été publié : le tableau de bord garde les derniers chiffres fiables." \
